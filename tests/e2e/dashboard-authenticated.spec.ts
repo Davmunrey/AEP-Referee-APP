@@ -32,8 +32,10 @@ test.beforeAll(async () => {
 test("authenticated dashboard fits 14-inch viewport", async ({ page }) => {
   await page.goto("/sign-in");
 
-  await page.getByPlaceholder("Email").fill(email!);
-  await page.getByPlaceholder("Contraseña").fill(password!);
+  // Por etiqueta, como auth-smoke.spec.ts: el placeholder es texto de ejemplo y
+  // cambió en #204 («nombre@ejemplo.com»), y esta prueba se quedaba esperando.
+  await page.getByLabel("Email").fill(email!);
+  await page.getByLabel("Contraseña").fill(password!);
   await page.getByRole("button", { name: "Entrar" }).click();
 
   try {
