@@ -80,7 +80,6 @@ No se requiere ninguna API key de mapas de pago.
   - El registro vive en `deploy.applied_migrations`, aparte de `supabase_migrations.schema_migrations` (que escriben el CLI y el MCP de Supabase y aquí solo se lee para detectar conflictos).
 - **Realtime**: tabla `app_sync_state` publicada (migración `029`) para sincronización en vivo entre usuarios.
 - **Hardening RLS (033, 037)**: sin políticas permisivas para `authenticated` en ninguna tabla; todo queda solo servidor (acceso vía `service_role`).
-- **Leaked Password Protection**: activar el toggle de Auth (HaveIBeenPwned) — ver «Hardening post-deploy».
 
 ## Dominio en Vercel
 
@@ -101,11 +100,9 @@ Si en el futuro se añade un dominio personalizado en Vercel → Project → Set
 - [ ] Plantillas de correo Auth con branding AEP (si hubo cambios)
 - [ ] Usuario admin / comité esperado activo
 
-## Hardening post-deploy (Supabase Auth)
+## Contraseñas filtradas
 
-Un único paso manual pendiente de seguridad, sin código:
-
-- **Leaked Password Protection**: en Supabase → Authentication → Policies (Password), activar el toggle que rechaza contraseñas expuestas en filtraciones conocidas (HaveIBeenPwned). Es un ajuste del panel, no forma parte del repo ni de las migraciones. El resto del endurecimiento RLS ya viene aplicado por la migración `033`.
+Sin pasos manuales: la aplicación comprueba las contraseñas nuevas contra Pwned Passwords (gratis, sin clave; ver `docs/AUTH.md`). El «Leaked Password Protection» de Supabase exige el plan Pro y no se usa. El servidor necesita salida a `api.pwnedpasswords.com`.
 
 ## Servicios de cartografía
 

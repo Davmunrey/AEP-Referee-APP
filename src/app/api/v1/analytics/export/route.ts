@@ -11,12 +11,9 @@ export async function GET(request: Request) {
   const parsedYear = yearParam ? Number(yearParam) : NaN;
   const requestedYear = Number.isInteger(parsedYear) ? parsedYear : undefined;
 
-  // La sección CAMPEONATOS_AÑO_ACTIVO necesita la lista completa de
-  // campeonatos, que el payload de la analítica no expone. Se pide junto con
-  // la analítica en una sola carga: en un route handler `cache()` no
-  // deduplica, y pedirlas por separado recorría roster_assignments entero tres
-  // veces y `competitions` dos. Es la misma lista que getCompetitions(user):
-  // mismo orden y mismo filtro de zona.
+  // La sección CAMPEONATOS_AÑO_ACTIVO necesita la lista de campeonatos del año,
+  // que el payload de la analítica no expone. Se pide junto con la analítica en
+  // una sola carga, con el mismo orden y filtro de zona que getCompetitions.
   let analytics;
   let competitions;
   try {
@@ -29,10 +26,6 @@ export async function GET(request: Request) {
     // se lleva a una reunión como si fuera la temporada entera.
     return jsonRouteError("analytics.export", err, "No se pudieron exportar las estadísticas");
   }
-  const competitionsInSelectedYear = competitions.filter((c) =>
-    c.fecha.startsWith(String(analytics.selectedYear)),
-  );
-
   // Neutraliza inyección de fórmulas (CSV injection): si un valor empieza por
   // = + - @ (o tab/CR), antepone una comilla simple para que Excel/Sheets no lo
   // evalúe como fórmula. Además escapa las comillas dobles.
@@ -104,7 +97,7 @@ export async function GET(request: Request) {
     "",
     "CAMPEONATOS_AÑO_ACTIVO",
     "Nombre,Tipo,Zona,Fecha,Estado,Plazas cubiertas,Plazas totales,Cobertura",
-    ...competitionsInSelectedYear.map((c) =>
+    ...competitions.map((c) =>
       csv(
         c.nombre,
         c.tipo,

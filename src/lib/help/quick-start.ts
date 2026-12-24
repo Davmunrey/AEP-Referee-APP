@@ -127,7 +127,7 @@ const SOLO_VER: QuickStartStep[] = [
   },
   {
     title: "Consulta el directorio de jueces",
-    body: "Fichas, historial arbitral, exámenes y sanciones en modo lectura.",
+    body: "Fichas, historial arbitral y exámenes en modo lectura.",
     href: "/referees",
     linkLabel: "Directorio",
   },

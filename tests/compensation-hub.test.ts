@@ -3,6 +3,8 @@ import { buildHubSummary } from "@/lib/judge-compensation/hub";
 import type { CompetitionCompensationSummary } from "@/lib/judge-compensation/types";
 import type { Competition } from "@/lib/types";
 
+const temporadas = { season: 2026, currentSeason: 2026, includesUpcoming: false, seasons: [] };
+
 const baseComp = (id: string, fecha: string): Competition =>
   ({
     id,
@@ -39,7 +41,7 @@ describe("buildHubSummary", () => {
       ["c2", baseSummary({ claims: [], readiness: { ...baseSummary().readiness, readyForExport: false } })],
     ]);
 
-    const hub = buildHubSummary(comps, summaries);
+    const hub = buildHubSummary(comps, summaries, temporadas);
     expect(hub.items).toHaveLength(1);
     expect(hub.items[0]?.competitionId).toBe("c1");
     expect(hub.readyCount).toBe(1);
@@ -53,7 +55,7 @@ describe("buildHubSummary", () => {
       ["new", baseSummary({ competitionId: "new" })],
     ]);
 
-    const hub = buildHubSummary(comps, summaries);
+    const hub = buildHubSummary(comps, summaries, temporadas);
     expect(hub.items[0]?.competitionId).toBe("new");
   });
 });

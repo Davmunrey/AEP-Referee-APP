@@ -1,7 +1,6 @@
-import { resolveZoneCode } from "@/lib/aep-zones";
 import { isSessionUser, requireApiUser } from "@/lib/api/auth";
 import { jsonError, jsonOk, jsonRouteError, readOrError,  } from "@/lib/api/route-utils";
-import { canManageSanctions } from "@/lib/permissions";
+import { canManageSanctions, canViewSanctions } from "@/lib/permissions";
 import { SANCTION_DURATION_PRESETS } from "@/lib/sanctions";
 import { isIsoDate } from "@/app/api/_lib/validation";
 import { todayIso } from "@/lib/business-date";
@@ -22,16 +21,8 @@ export async function GET(_request: Request, context: RouteContext) {
   );
   if (referee instanceof Response) return referee;
   if (!referee) return jsonError("Juez no encontrado", 404);
-  // Fail-closed, igual que `assertRefereeInUserZone` y que `canManageSanctions`
-  // en el POST de aquí al lado: un delegado de zona SIN zona asignada no puede
-  // actuar. Con `&& user.zona`, ese caso se saltaba la comprobación entera y
-  // le dejaba leer el historial disciplinario de cualquier juez del país.
-  if (user.role === "delegado_zona") {
-    if (!user.zona) return jsonError("Tu cuenta no tiene zona asignada", 403);
-    const uz = resolveZoneCode(user.zona);
-    const rz = resolveZoneCode(referee.zona);
-    if (!uz || uz !== rz) return jsonError("Sin permiso", 403);
-  }
+  // El expediente solo lo lee la gestión nacional y el delegado de esa zona.
+  if (!canViewSanctions(user, referee.zona)) return jsonError("Sin permiso para ver las sanciones de este juez", 403);
   // `listRefereeSanctions` lanza a propósito cuando la lectura falla: una
   // lista vacía presenta como limpio a un juez sancionado. Pero sin `try` eso
   // salía como un 500 sin cuerpo JSON.

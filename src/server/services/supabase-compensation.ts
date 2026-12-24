@@ -12,6 +12,13 @@ import { mapWithConcurrency } from "@/lib/async-pool";
 import { CompensationClaimPaidError } from "@/lib/competitions/service-types";
 import type { CompensationHubSummary } from "@/lib/judge-compensation/hub-types";
 import { buildHubSummary } from "@/lib/judge-compensation/hub";
+import {
+  buildHubSeasons,
+  hubSeasonRange,
+  OPEN_CLAIM_STATUSES,
+  resolveHubSeason,
+  type HubSeasonRow,
+} from "@/lib/judge-compensation/hub-season";
 import type {
   CompensationClaim,
   CompensationClaimStatus,
@@ -23,7 +30,7 @@ import {
   CompensationSyncError,
 } from "@/lib/competitions/service-types";
 import { discardableOrphanClaimIds } from "@/lib/judge-compensation/orphans";
-import { normalizeCompetitionTemplate } from "@/lib/roster-template";
+import { zoneScopeOf } from "@/lib/zone-scope";
 import type { Competition, Referee, RosterSession, SessionUser } from "@/lib/types";
 import {
   claimToDbRow,
@@ -37,9 +44,10 @@ import {
 import { competitionService } from "./supabase-competitions";
 import { refereeService } from "./supabase-referees";
 import { rosterService } from "./supabase-roster";
+import { loadSeasonCompetitions } from "./supabase-seasons";
 import {
-  cachedLoadAllAssignments,
   db,
+  fetchAllPagesOf,
   fetchAllRowsIn,
   hasCompensationOverrideColumn,
   hasRefereeDomicilioGeoColumns,
@@ -306,22 +314,36 @@ async function loadStoredClaimsBatch(
   return byComp;
 }
 
-async function loadTemplatesBatch(compIds: string[]): Promise<Map<string, RosterSession[]>> {
-  const map = new Map<string, RosterSession[]>();
-  if (compIds.length === 0) return map;
-
-  // Paginado y troceado: sin plantilla no hay líneas de servicio, y con más de
-  // 1000 campeonatos en el histórico PostgREST cortaba la lectura y el hub
-  // mostraba 0 € en los que se quedaban fuera, como si nadie hubiera arbitrado.
-  const data = await fetchAllRowsIn("competitions", "id", compIds, "id", "id, template, tipo");
-  for (const row of data) {
-    const r = row as { id: string; template: RosterSession[] | null; tipo: string };
-    map.set(
-      r.id,
-      normalizeCompetitionTemplate(r.template, r.tipo as Competition["tipo"]),
-    );
-  }
-  return map;
+/**
+ * Una fila mínima por campeonato de todas las temporadas: fecha y si tiene
+ * jueces, liquidaciones y liquidaciones abiertas. Cada incrustación va con
+ * `limit(1)`: importa si existe alguna, no cuáles.
+ */
+async function loadHubSeasonRows(user: SessionUser): Promise<HubSeasonRow[]> {
+  const scope = zoneScopeOf(user);
+  if (scope.kind === "unresolved") return [];
+  let query = db()
+    .from("competitions")
+    .select(
+      "fecha, roster_assignments(competition_id), claims:judge_compensation_claims(status), open_claims:judge_compensation_claims(status)",
+    )
+    .in("open_claims.status", [...OPEN_CLAIM_STATUSES])
+    .limit(1, { referencedTable: "roster_assignments" })
+    .limit(1, { referencedTable: "claims" })
+    .limit(1, { referencedTable: "open_claims" })
+    .order("fecha")
+    .order("id");
+  if (scope.kind === "zone") query = query.eq("zona", scope.code);
+  const rows = await fetchAllPagesOf<Record<string, unknown>>("competitions", (from, to) =>
+    query.range(from, to),
+  );
+  const some = (value: unknown) => Array.isArray(value) && value.length > 0;
+  return rows.map((row) => ({
+    fecha: String(row.fecha),
+    hasJudges: some(row.roster_assignments),
+    hasClaims: some(row.claims),
+    hasOpenClaims: some(row.open_claims),
+  }));
 }
 
 function buildSummaryInMemory(
@@ -608,46 +630,35 @@ export const compensationService = {
     return buildSummary(competitionId);
   },
 
-  getHub: async (user: SessionUser): Promise<CompensationHubSummary> => {
-    const [competitions, assignmentsByComp] = await Promise.all([
-      competitionService.getCompetitions(user),
-      cachedLoadAllAssignments(),
+  getHub: async (user: SessionUser, requestedSeason?: number): Promise<CompensationHubSummary> => {
+    const season = resolveHubSeason(requestedSeason);
+    // Solo los campeonatos de la temporada, con su plantilla y su tarima en la
+    // misma lectura. De las demás temporadas basta saber si queda algo abierto.
+    const [loaded, seasonRows] = await Promise.all([
+      loadSeasonCompetitions(user, hubSeasonRange(season)),
+      loadHubSeasonRows(user),
     ]);
-    // Los jueces y las plantillas dependen solo de este primer paso. Antes los
-    // jueces esperaban también a plantillas y liquidaciones, y se releía la
-    // plantilla de TODO el histórico aunque solo se usa con jueces en tarima.
-    const allRefereeIds = new Set<string>();
-    const compIdsWithRoster: string[] = [];
-    for (const comp of competitions) {
-      let conJueces = false;
-      for (const rid of Object.values(assignmentsByComp.get(comp.id) ?? {})) {
-        if (rid) {
-          allRefereeIds.add(rid);
-          conJueces = true;
-        }
-      }
-      if (conJueces) compIdsWithRoster.push(comp.id);
-    }
-    const [templatesById, storedByComp, refereesById] = await Promise.all([
-      loadTemplatesBatch(compIdsWithRoster),
+    const competitions = loaded.map((c) => c.competition);
+    const refereeIds = new Set(loaded.flatMap((c) => assignedRefereeIds(c.assignments)));
+    const [storedByComp, refereesById] = await Promise.all([
       loadStoredClaimsBatch(competitions),
-      refereeService.getRefereesByIds([...allRefereeIds]),
+      refereeService.getRefereesByIds([...refereeIds]),
     ]);
 
     const summaries = new Map<string, CompetitionCompensationSummary>();
-    for (const comp of competitions) {
+    for (const { competition, template, assignments } of loaded) {
       summaries.set(
-        comp.id,
+        competition.id,
         buildSummaryInMemory(
-          comp,
-          templatesById.get(comp.id) ?? [],
-          assignmentsByComp.get(comp.id) ?? {},
-          storedByComp.get(comp.id) ?? new Map(),
+          competition,
+          template,
+          assignments,
+          storedByComp.get(competition.id) ?? new Map(),
           refereesById,
         ),
       );
     }
-    return buildHubSummary(competitions, summaries);
+    return buildHubSummary(competitions, summaries, buildHubSeasons(seasonRows, season));
   },
 
   getClaimForExport: async (

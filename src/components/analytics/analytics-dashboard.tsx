@@ -222,6 +222,8 @@ export function AnalyticsDashboard({ data }: { data: AnalyticsPayload }) {
             <CardTitle className="text-sm">Histórico por año</CardTitle>
             <CardDescription className="mt-0.5 text-xs">
               Plazas de plantilla y asignaciones válidas en tarima.
+              {data.yearlyHistory.length < data.availableYears.length &&
+                ` Se muestran ${data.yearlyHistory.length} temporadas; elige un año anterior para retroceder.`}
             </CardDescription>
           </CardHeader>
           <CardContent className="p-0">

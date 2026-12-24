@@ -132,7 +132,7 @@ Desde **Exportar ▾** en la tarima (o el icono PDF en la lista de campeonatos) 
 
 Rol **`responsable_financiero_jueces`**: accede desde **Compensación** en el menú lateral.
 
-- Lista todos los campeonatos con jueces asignados en tarima.
+- Lista los campeonatos de la temporada con jueces asignados en tarima. Los años de la cabecera cambian de temporada, y un aviso enlaza las que tienen liquidaciones sin cerrar.
 - Muestra km pendientes, estado y total confirmado.
 - Botón **Abrir** → compensación del campeonato concreto.
 - Enlace a la guía en `/docs`.
@@ -173,6 +173,7 @@ Los totales de viaje y alojamiento no se confirman hasta que todos los km estén
 - **Arbitrajes por año natural**: la ficha del juez incluye un **selector de año** más la opción **«Histórico»** (agregado de todos los años). Por defecto muestra el año natural más reciente con actividad (censo vigente). En el **directorio** hay un **filtro de censo por año** para ver quién arbitró en cada año natural, separado del histórico.
 - La cabecera de la ficha muestra nivel, estado y disponibilidad. **No disponible** significa que el juez no aparecerá al montar tarimas.
 - Historial real por campeonato (sesión, rol, hueco, flags compartido/intercambio), sanciones, exámenes, informes y ascensos.
+- **Sanciones**: el motivo y las fechas los ven la gestión nacional y el delegado de la zona del juez. Un delegado de otra zona solo ve que está «Sancionado», para no designarlo. El responsable financiero y «Solo ver» no ven nada de esto: el juez les sale «Inactivo».
 - **Importar Excel maestro**: alta/actualización masiva del registro (solo AEP Nacional). La opción **«reemplazar censo»** reimporta el Excel completo de forma segura: solo borra los jueces **no asignados** a ninguna tarima y **sin historial** (liquidaciones, sanciones, exámenes, informes o ascensos); **no toca campeonatos ni cuadrantes** y conserva (avisando) a los demás.
 - **+ Nuevo juez**: alta individual.
 
@@ -246,7 +247,7 @@ Un delegado de zona solo da acceso a jueces de su zona. Si el e-mail de la ficha
 
 ![Estadísticas](images/07-estadisticas.png)
 
-- KPIs por año (campeonatos, plazas, cubiertas, jueces).
+- KPIs por año (campeonatos, plazas, cubiertas, jueces). El histórico enseña cinco temporadas; al elegir una más antigua, retrocede hasta ella.
 - Columna de cruce de zonas.
 - **Exportar CSV** para análisis externo.
 
@@ -262,7 +263,7 @@ Por cada usuario, la columna **Acciones** ofrece: activar/desactivar, editar (ro
 
 ### Cambiar tu propia contraseña
 
-Cualquier usuario puede cambiarla desde el **menú de usuario en la esquina superior** → **Cambiar contraseña**. Pide la contraseña actual y la nueva (mín. 8 caracteres).
+Cualquier usuario puede cambiarla desde el **menú de usuario en la esquina superior** → **Cambiar contraseña**. Pide la contraseña actual y la nueva (mín. 8 caracteres). Si la nueva aparece en filtraciones conocidas de otros servicios, la aplicación la rechaza y pide otra; pasa igual al dar de alta una cuenta, al resetear y cuando un juez crea la suya.
 
 En ese mismo menú, **Tema** permite elegir entre **Sistema** (sigue al ordenador o al móvil), **Claro** y **Oscuro**. La elección se recuerda en ese navegador.
 

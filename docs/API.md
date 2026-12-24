@@ -41,14 +41,16 @@ Un juez (`role: juez`) **no** tiene sesión de gestión: `requireApiUser` le res
 | `POST` | `/auth/change-password` | sesión (self-service) — body `{ currentPassword, newPassword }` |
 | `POST` | `/admin/users/:id/password` | `canManageUsers` — body `{ password }`; solo super_admin resetea a otro super_admin |
 
+Estas dos, `POST /admin/users` y `POST /auth/judge-code` responden **400** si la contraseña nueva aparece en filtraciones conocidas (ver `docs/AUTH.md`). En `judge-code` el código no se gasta.
+
 ## Datos base
 
 | Método | Ruta | Permiso |
 |---|---|---|
 | `GET` | `/meta` | sesión |
 | `GET` | `/dashboard` | sesión |
-| `GET` | `/analytics` | sesión |
-| `GET` | `/analytics/export` | sesión |
+| `GET` | `/analytics` | sesión — `?year=` elige la temporada; el histórico trae como mucho cinco |
+| `GET` | `/analytics/export` | sesión — mismo `?year=` |
 | `GET` | `/regulations` | sesión |
 
 ## Campeonatos
@@ -104,7 +106,7 @@ Lógica de formato pura en `src/lib/quadrant-html.ts` y `src/lib/quadrant-excel.
 | `PATCH` | `/referees/:id` | no `solo_ver`; zona limitada |
 | `DELETE` | `/referees/:id` | nacional; `409` si tiene tarima, liquidaciones, ascensos, sanciones, exámenes o informes |
 | `POST` | `/referees/import` | nacional |
-| `GET/POST` | `/referees/:id/sanctions` | sesión / gestor |
+| `GET/POST` | `/referees/:id/sanctions` | nacional, o delegado en su zona |
 | `POST` | `/referees/portal-access` | gestor de jueces; `{ refereeIds }` (1–200). Da acceso al portal: crea la cuenta (sin correo) y devuelve un código por juez, que no se vuelve a poder leer; el delegado de zona solo a jueces de su zona (si la lista lleva uno de fuera, no invita a nadie). Devuelve el resultado por juez (`invitado`, `enlace-reenviado`, `reactivado`, `sin-email`, `email-en-uso`, `error`) |
 | `GET` | `/referees/portal-access?ids=` | gestor de jueces; `{ statuses, codeExpiry }`: estado de acceso (`sin-acceso`, `codigo-pendiente`, `con-acceso`, `revocado`) y caducidad de los códigos sin usar |
 | `POST` | `/referees/:id/portal-access` | gestor de jueces (zona); da acceso o un código nuevo (anula el anterior; sirve para contraseñas olvidadas) |
@@ -127,7 +129,8 @@ Las revisiones (`/approvals/:id/review`, `/promotions/:id/review`) exigen `appro
 
 | Método | Ruta | Permiso |
 |---|---|---|
-| `GET/POST` | `/referees/:id/sanctions` | sesión / no `solo_ver` (alta) |
+| `GET` | `/referees/:id/sanctions` | `canViewSanctions`: nacional, o delegado en su zona |
+| `POST` | `/referees/:id/sanctions` | `canManageSanctions` (zona) |
 | `PATCH` | `/sanctions/:id` | no `solo_ver`; `canManageSanctions` (zona) — body `{ action }` |
 | `POST` | `/sanctions/:id/notify` | no `solo_ver`; `canManageSanctions` (zona) — marca como notificada |
 
@@ -186,7 +189,7 @@ Al guardar ficha juez o sede sin coordenadas, el servidor geocodifica con Nomina
 | `GET` | `/competitions/:id/compensation` | `canManageCompensation` |
 | `POST` | `/competitions/:id/compensation/recalculate` | `canManageCompensation` |
 | `PATCH` | `/competitions/:id/compensation/:refereeId` | `canManageCompensation` |
-| `GET` | `/compensation/hub` | `canManageCompensation` — panel central |
+| `GET` | `/compensation/hub` | `canManageCompensation` — panel central de una temporada (`?year=`; por defecto, la actual y lo ya programado después) |
 | `PATCH` | `/competitions/:id/compensation/:refereeId` | `canManageCompensation` — km manual, comparte, montaje, resp. Una liquidación `pagado` solo admite cambios de estado, comentario de revisión y notas de viaje (`423` si se toca el importe). |
 | `POST` | `/competitions/:id/compensation/:refereeId/distance` | `canManageCompensation` — calcula km con OSRM para un juez |
 | `POST` | `/competitions/:id/compensation/distances` | `canManageCompensation` — calcula km de todos (salta las pagadas) |

@@ -143,7 +143,7 @@ Modelo: **todo el acceso a datos de la app va por el servidor con la clave `serv
 
 **Toda tabla nueva nace con RLS activada:** un test recorre las migraciones y falla si una `CREATE TABLE` no va acompañada de `ENABLE ROW LEVEL SECURITY` (desde el PR #177).
 
-Único pendiente de seguridad (no es código): activar **Leaked Password Protection** (HaveIBeenPwned) desde el panel de Supabase Auth.
+Contraseñas filtradas: comprobación propia en el servidor contra Pwned Passwords (ver `docs/AUTH.md`). El «Leaked Password Protection» de Supabase exige el plan Pro y no se usa.
 
 ## Compat legacy
 

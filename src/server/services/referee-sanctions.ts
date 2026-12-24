@@ -7,6 +7,7 @@ import {
   todayIso,
   zoneLabel,
 } from "@/lib/sanctions";
+import { canSeeSanctionStatus, SANCTION_ACTIVITY } from "@/lib/permissions";
 import type {
   RefereeSanction,
   SanctionAlert,
@@ -311,7 +312,7 @@ export async function createRefereeSanction(input: {
   await pushActivity({
     tipo: "cambio",
     actor: input.impuestaPor.nombre,
-    accion: `sancionó a ${input.refereeName} hasta ${fechaFin}`,
+    accion: `${SANCTION_ACTIVITY.impuesta} ${input.refereeName} hasta ${fechaFin}`,
     evento: zoneLabel(zona),
     hace: "ahora",
   });
@@ -366,7 +367,7 @@ export async function revokeRefereeSanction(
   await pushActivity({
     tipo: "cambio",
     actor: actor.nombre,
-    accion: `revocó sanción de ${existing.referee_name}`,
+    accion: `${SANCTION_ACTIVITY.revocada} ${existing.referee_name}`,
     evento: zoneLabel(String(existing.zona)),
     hace: "ahora",
   });
@@ -412,6 +413,7 @@ export async function getSanctionAlerts(
   if (!options?.skipExpire) {
     await expireStaleSanctions();
   }
+  if (user && !canSeeSanctionStatus(user.role)) return [];
   const supabase = db();
   const { data, error } = await supabase
     .from("referee_sanctions")

@@ -9,6 +9,7 @@ import {
   isRefereeLevel,
   isRefereeStatus,
 } from "@/app/api/_lib/validation";
+import { canSeeSanctionStatus } from "@/lib/permissions";
 import { dataService } from "@/server/services";
 import type { Referee } from "@/lib/types";
 import { TEXT_MAX, textTooLong } from "@/lib/api/text-limits";
@@ -17,19 +18,25 @@ export async function GET(request: Request) {
   const user = await requireApiUser();
   if (!isSessionUser(user)) return user;
   const { searchParams } = new URL(request.url);
+  const estado = searchParams.get("estado") ?? undefined;
+  // Para quien no ve sanciones el estado se filtra después del recorte: si no,
+  // `?estado=Sancionado` devolvía justo la lista que se le oculta.
+  const filtrarEnConsulta = canSeeSanctionStatus(user.role);
   // Ver `competitions.GET`: sin esto el fallo de lectura salía como un 500 sin
   // sobre y sin nombre en el log.
   const referees = await readOrError("referees.list.GET", "No se pudo cargar el censo", () =>
     dataService.getReferees({
       zona: searchParams.get("zona") ?? undefined,
       nivel: searchParams.get("nivel") ?? undefined,
-      estado: searchParams.get("estado") ?? undefined,
+      estado: filtrarEnConsulta ? estado : undefined,
       q: searchParams.get("q") ?? undefined,
       user,
     }),
   );
   if (referees instanceof Response) return referees;
-  return jsonOk(stripRefereeListPII(referees, user));
+  const visibles = stripRefereeListPII(referees, user);
+  if (filtrarEnConsulta || !estado || estado === "TODOS") return jsonOk(visibles);
+  return jsonOk(visibles.filter((r) => r.estado === estado));
 }
 
 export async function POST(request: Request) {

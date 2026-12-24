@@ -144,6 +144,8 @@ interface RefereesDirectoryProps {
   zones: Zone[];
   levels: RefereeLevel[];
   canEdit?: boolean;
+  /** Ofrecer «Sancionado» en el filtro: solo a quien puede ver ese estado. */
+  showSanctioned?: boolean;
   canImport?: boolean;
   /** Acceso al portal por ficha; solo llega a quien puede invitar. */
   portalStatuses?: Record<string, JudgeAccessStatus>;
@@ -156,6 +158,7 @@ export function RefereesDirectory({
   zones,
   levels,
   canEdit = false,
+  showSanctioned = false,
   canImport = false,
   portalStatuses,
 }: RefereesDirectoryProps) {
@@ -350,7 +353,7 @@ export function RefereesDirectory({
             aria-label="Filtrar por estado"
           >
             <option value="TODOS">Estado — Todos</option>
-            {(["Activo", "Inactivo", "Sancionado"] as RefereeStatus[]).map((s) => (
+            {(["Activo", "Inactivo", ...(showSanctioned ? ["Sancionado"] : [])] as RefereeStatus[]).map((s) => (
               <option key={s} value={s}>
                 {s}
               </option>

@@ -1,5 +1,5 @@
 import { resolveZoneCode } from "@/lib/aep-zones";
-import type { SessionUser } from "@/lib/types";
+import type { ActivityItem, Referee, SessionUser, UserRole } from "@/lib/types";
 
 /** Puede crear campeonatos y abrir el formulario `/competitions/new`. */
 export function canCreateCompetition(role: SessionUser["role"]): boolean {
@@ -44,4 +44,58 @@ export function canManageSanctions(
     return !!userZone && userZone === resolveZoneCode(refereeZona);
   }
   return false;
+}
+
+/**
+ * Qué ve cada rol de las sanciones. Son datos de un procedimiento
+ * disciplinario: los ve quien sanciona o designa, no todo el que tiene cuenta.
+ *
+ *  - `nacional`: el expediente (motivo, fechas, notas) de cualquier juez.
+ *  - `zona`: el expediente de los jueces de su zona. De los demás, solo el
+ *    estado «Sancionado», que necesita para no designarlos.
+ *  - `nada`: ni el expediente ni que exista. El juez le sale «Inactivo».
+ *
+ * Para cambiar la política basta con cambiar esta tabla: la ficha, el
+ * directorio, el panel y la API salen de aquí. El juez no entra en la gestión;
+ * en su portal solo ve hasta cuándo dura su propia sanción.
+ */
+const SANCTION_ACCESS: Record<UserRole, "nacional" | "zona" | "nada"> = {
+  super_admin: "nacional",
+  delegado_jueces: "nacional",
+  delegado_zona: "zona",
+  responsable_financiero_jueces: "nada",
+  solo_ver: "nada",
+  juez: "nada",
+};
+
+/** ¿Puede saber que un juez está sancionado (estado, avisos del panel)? */
+export function canSeeSanctionStatus(role: UserRole): boolean {
+  return SANCTION_ACCESS[role] !== "nada";
+}
+
+/** ¿Puede leer el expediente disciplinario de un juez de esa zona? */
+export function canViewSanctions(user: SessionUser, refereeZona?: string): boolean {
+  const access = SANCTION_ACCESS[user.role];
+  if (access === "nacional") return true;
+  if (access !== "zona") return false;
+  // Fail-closed: sin zona, o con una que no se reconoce, no lee ninguno.
+  const userZone = resolveZoneCode(user.zona);
+  return !!userZone && userZone === resolveZoneCode(refereeZona);
+}
+
+/**
+ * Estado del juez tal y como puede verlo ese rol. «Inactivo» y no «Activo»:
+ * el juez no se puede designar, y eso sigue siendo verdad.
+ */
+export function visibleRefereeStatus(estado: Referee["estado"], role: UserRole): Referee["estado"] {
+  return estado === "Sancionado" && !canSeeSanctionStatus(role) ? "Inactivo" : estado;
+}
+
+/** Textos con los que el registro de actividad cuenta una sanción. */
+export const SANCTION_ACTIVITY = { impuesta: "sancionó a", revocada: "revocó sanción de" } as const;
+
+/** El registro de actividad nombra al juez sancionado: mismo recorte. */
+export function canSeeActivity(item: Pick<ActivityItem, "accion">, role: UserRole): boolean {
+  if (canSeeSanctionStatus(role)) return true;
+  return !Object.values(SANCTION_ACTIVITY).some((texto) => item.accion.startsWith(texto));
 }
