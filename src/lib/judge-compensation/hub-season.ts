@@ -29,11 +29,13 @@ export interface HubSeasonRow {
   hasJudges: boolean;
   hasClaims: boolean;
   hasOpenClaims: boolean;
+  /** Hay liquidaciones guardadas, pero a algún juez de la tarima le falta la suya. */
+  hasUnsavedJudges?: boolean;
 }
 
 /**
  * Temporadas que se pueden elegir y cuántos campeonatos tiene cada una sin
- * cerrar: con alguna liquidación abierta, o con jueces y ninguna guardada.
+ * cerrar: con alguna liquidación abierta, o con algún juez sin la suya guardada.
  */
 export function buildHubSeasons(
   rows: HubSeasonRow[],
@@ -50,7 +52,7 @@ export function buildHubSeasons(
     if (year == null) continue;
     if (year > current) includesUpcoming = true;
     const key = Math.min(year, current);
-    const open = row.hasOpenClaims || (row.hasJudges && !row.hasClaims);
+    const open = row.hasOpenClaims || (row.hasJudges && !row.hasClaims) || row.hasUnsavedJudges;
     openBySeason.set(key, (openBySeason.get(key) ?? 0) + (open ? 1 : 0));
   }
   return {

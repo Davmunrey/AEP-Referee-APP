@@ -40,6 +40,9 @@ function incrustar(row: Row, columns: string): Row {
   const de = (t: string) => (tables[t] ?? []).filter((r) => r.competition_id === row.id);
   const out: Row = { ...row };
   if (columns.includes("roster_assignments(")) out.roster_assignments = de("roster_assignments");
+  if (columns.includes("claims:judge_compensation_claims(referee_id)")) {
+    out.claims = de("judge_compensation_claims");
+  }
   if (columns.includes("open_claims:")) {
     const claims = de("judge_compensation_claims");
     out.claims = claims.slice(0, 1);

@@ -35,8 +35,26 @@ import { useServerState } from "@/hooks/use-prop-change";
 
 type HubItem = CompensationHubSummary["items"][number];
 
+/** Cuántas liquidaciones del campeonato están pagadas. */
+function PaidChip({ item }: { item: HubItem }) {
+  if (item.paidCount === 0) return null;
+  const closed = item.paidCount === item.judgeCount;
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-2xs font-medium",
+        closed ? "bg-success-muted text-success" : "bg-warning-subtle text-warning",
+      )}
+    >
+      <Banknote className="h-3 w-3" />
+      {closed ? "Pagado" : `${item.paidCount} de ${item.judgeCount} pagadas`}
+    </span>
+  );
+}
+
 /** Qué le falta a un campeonato para exportarse, o que ya está listo. */
 function ExportChip({ item }: { item: HubItem }) {
+  if (item.paidCount === item.judgeCount) return null;
   if (item.readyForExport) {
     return (
       <span className="inline-flex items-center gap-1 rounded-md bg-success-muted px-1.5 py-0.5 text-2xs font-medium text-success">
@@ -218,6 +236,7 @@ export function CompensationHub({ initialHub }: CompensationHubProps) {
                     <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                       <EventStatusBadge status={item.estado} />
                       <ExportChip item={item} />
+                      <PaidChip item={item} />
                     </div>
                   </div>
                   <span className="shrink-0 text-right text-sm font-medium tabular-nums">
@@ -262,6 +281,7 @@ export function CompensationHub({ initialHub }: CompensationHubProps) {
                     <div className="flex flex-wrap items-center gap-1.5">
                       <EventStatusBadge status={item.estado} />
                       <ExportChip item={item} />
+                      <PaidChip item={item} />
                     </div>
                   </DataTableCell>
                   <DataTableCell className="text-right text-sm font-medium">

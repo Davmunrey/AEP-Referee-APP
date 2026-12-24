@@ -17,6 +17,7 @@ export function buildHubItem(
     sede: competition.sede,
     estado: competition.estado,
     judgeCount: claims.length,
+    paidCount: claims.filter((c) => c.status === "pagado").length,
     venueReady: readiness.venueReady,
     readyForExport: readiness.readyForExport,
     pendingKmCount,

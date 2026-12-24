@@ -30,6 +30,8 @@ const compensationPatchSchema = z
     lodgingDaysOverride: z.number().finite().min(0).max(60).nullable().optional(),
     status: z.enum(["borrador", "enviado", "aprobado", "pagado", "rechazado"]).optional(),
     reviewComment: z.string().max(1000).nullable().optional(),
+    // Total que se confirmó en pantalla al marcar como pagada: si ya no es ese, 409.
+    expectedTotalAmount: z.number().finite().min(0).optional(),
   });
 
 export async function PATCH(request: Request, context: RouteContext) {

@@ -322,11 +322,20 @@ export const KNOWLEDGE_BASE: HelpEntry[] = [
     roles: ["super_admin", "responsable_financiero_jueces"],
   },
   {
+    id: "compensation-mark-paid",
+    question: "¿Cómo marco una liquidación como pagada?",
+    keywords: ["marcar pagada", "pagar", "pagadas", "cerrar temporada", "sin cerrar", "deshacer pago"],
+    answer:
+      "En la compensación del campeonato, pulsa «Marcar pagada» en la fila del juez, o «Marcar N como pagadas» para hacerlo de una vez con todas las que tienen los km completos. La aplicación pide confirmación y no hace ninguna transferencia: solo deja constancia. Cuando todos los jueces de un campeonato están pagados, deja de contar como «sin cerrar».",
+    links: [{ label: "Compensación", href: "/compensation" }],
+    roles: ["super_admin", "responsable_financiero_jueces"],
+  },
+  {
     id: "compensation-paid",
     question: "¿Por qué no puedo cambiar una liquidación pagada?",
     keywords: ["pagada", "pagado", "bloqueada", "no editable", "423", "cambiar importe", "recalcular"],
     answer:
-      "Una liquidación marcada como pagada queda congelada: el dinero ya salió. No se pueden cambiar km ni importes, y recalcular o calcular distancias la salta. Solo admite cambios de estado, comentario de revisión y notas de viaje. Su juez tampoco se puede quitar del hueco de la tarima. Si hubo un error, cámbiala de estado primero y luego corrígela.",
+      "Una liquidación marcada como pagada queda congelada: el dinero ya salió. No se pueden cambiar km ni importes, y recalcular o calcular distancias la salta. Solo admite cambios de estado, comentario de revisión y notas de viaje. Su juez tampoco se puede quitar del hueco de la tarima. Si hubo un error, pulsa «Deshacer pago» en su fila: vuelve a borrador, la corriges y la marcas otra vez. En el desglose queda anotado quién lo deshizo y cuándo.",
     links: [{ label: "Compensación", href: "/compensation" }],
     roles: ["super_admin", "responsable_financiero_jueces"],
   },

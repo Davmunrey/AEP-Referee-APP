@@ -74,10 +74,19 @@ Código: `src/lib/judge-compensation/receipt-document.ts`, `receipt-pdf.ts`, `ib
 
 Estados del claim: `borrador` → `enviado` → `aprobado` → `pagado` / `rechazado`.
 
+### Marcar y deshacer un pago
+
+Lo hace quien gestiona la compensación (`canManageCompensation`: `super_admin` y `responsable_financiero_jueces`). La pantalla pasa directamente de cualquier estado abierto a `pagado`; `enviado` y `aprobado` solo se usan por API.
+
+- **Marcar**: exige los km completos (`422`) y que no esté rechazada (`409`). La pantalla envía `expectedTotalAmount`, el total que se confirmó: si el servidor calcula otro, `409` y no se marca. Se guarda primero el desglose y después el estado. No se puede cambiar el importe en la misma petición (`422`).
+- **Deshacer**: vuelve a `borrador` y sigue otra vez a la tarima. Un juez fuera de tarima vuelve a `aprobado`, porque recalcular borra los borradores de quien ya no está. `review_comment` conserva importe, quién pagó, quién lo deshizo y cuándo. No va al registro de actividad del inicio: lo leen roles que no ven compensación.
+- Reglas en `src/lib/judge-compensation/payment.ts`, comunes a los dos backends.
+
 ### Liquidación pagada = congelada
 
 Cuando una liquidación pasa a `pagado`, el dinero ya ha salido y nada puede cambiarlo por la puerta de atrás:
 
+- El importe y el desglose que se enseñan son los guardados al pagar, aunque después cambien el baremo, el tipo o las fechas del campeonato.
 - `PATCH` solo admite `status`, `reviewComment` y `travelNotes`; cualquier campo que afecte al importe responde **`423`** (`CompensationClaimPaidError`).
 - **Recalcular** y **calcular distancias** saltan las pagadas; las huérfanas (juez que ya no está en la tarima) se borran solo si no están pagadas.
 - En la tarima, el juez pagado no puede salir de su hueco: ni asignando a otro, ni liberando, ni vaciando, ni importando un cuadrante, ni cambiando la plantilla.
@@ -113,7 +122,7 @@ Export PDF + IBAN introducido al vuelo
 
 ## UI
 
-- **Panel central** `/compensation` — lista los campeonatos con jueces de la temporada elegida, km pendientes y enlace directo. Por defecto, la actual y lo ya programado para después. Un aviso cuenta los campeonatos de otras temporadas sin cerrar: con alguna liquidación en borrador, enviada o aprobada, o con jueces y ninguna guardada.
+- **Panel central** `/compensation` — lista los campeonatos con jueces de la temporada elegida, km pendientes y enlace directo. Por defecto, la actual y lo ya programado para después. Un aviso cuenta los campeonatos de otras temporadas sin cerrar: con alguna liquidación en borrador, enviada o aprobada, o con algún juez en tarima sin la suya guardada.
 - Página `/competitions/[id]/compensation` (solo responsable financiero / super_admin).
 - **Mont.** para montaje del sistema (Liftingcast / OpenLifter / Goodlift), con importe manual. Distinto de la posición ordenador en tarima.
 - Desglose por **Sx** con la **posición real** (Juez Central, Pesaje, Lateral…); columna funciones tipo `S1(Cent+Pz) · S2`.

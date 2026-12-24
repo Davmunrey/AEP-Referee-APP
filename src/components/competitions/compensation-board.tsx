@@ -6,12 +6,16 @@ import Link from "next/link";
 import {
   AlertCircle,
   ArrowLeft,
+  Banknote,
+  CheckCircle2,
   ChevronRight,
   FileDown,
   Loader2,
   RefreshCw,
+  Undo2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { confirmar } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { PageHeader, PageShell } from "@/components/layout/page-shell";
 import { api } from "@/lib/api/client";
@@ -31,7 +35,9 @@ import {
   RECEIPT_INCOMPLETE_HINT,
 } from "@/lib/judge-compensation/readiness";
 import { applyCompensationClaimPatch } from "@/lib/judge-compensation/claim-patch";
+import { isPayable, paymentStamp, statusAfterPaymentReversal } from "@/lib/judge-compensation/payment";
 import type { CompensationClaimPatch } from "@/lib/api/client-compensation";
+import { mapWithConcurrency } from "@/lib/async-pool";
 import { KNOWN_ORGANIZER_CLUBS, normalizeClubEmails, suggestedEmailsForClubName } from "@/lib/organizer-clubs";
 import type { Competition } from "@/lib/types";
 import { selectFieldClass } from "@/lib/design-tokens";
@@ -115,6 +121,7 @@ export function CompensationBoard({
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [exportTarget, setExportTarget] = useState<CompensationClaim | null>(null);
+  const [payingIds, setPayingIds] = useState<ReadonlySet<string>>(new Set());
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
   const [organizer, setOrganizer] = useState(competition.compensationOrganizer ?? "club");
@@ -141,10 +148,12 @@ export function CompensationBoard({
   const claims = summary?.claims ?? [];
   const readiness = summary?.readiness;
 
-  const load = useCallback(() => {
+  // `keepError`: al recargar tras un fallo, el motivo tiene que seguir a la
+  // vista; borrarlo aquí lo quitaba antes de que se pudiera leer.
+  const load = useCallback((keepError = false) => {
     startTransition(async () => {
       try {
-        setError(null);
+        if (!keepError) setError(null);
         const next = await api.getCompensation(competition.id);
         setSummary(next);
       } catch (err) {
@@ -229,12 +238,89 @@ export function CompensationBoard({
         })
         .catch((err: unknown) => {
           setError(err instanceof Error ? err.message : "No se pudo guardar");
-          load();
+          load(true);
         });
       patchChainRef.current = run;
     },
     [competition, load],
   );
+
+  const payable = claims.filter(isPayable);
+  const paid = claims.filter((c) => c.status === "pagado");
+  const sumTotal = (list: CompensationClaim[]) => list.reduce((sum, c) => sum + c.totalAmount, 0);
+
+  // Sin adelantarse a la respuesta, al revés que los km: «pagada» solo se pinta
+  // cuando el servidor lo ha guardado. Va detrás de las ediciones en curso para
+  // no confirmar una cifra que aún se está guardando.
+  const changePayment = async (targets: CompensationClaim[], markPaid: boolean) => {
+    setPayingIds(new Set(targets.map((c) => c.refereeId)));
+    const run = patchChainRef.current.then(async () => {
+      const failures: string[] = [];
+      await mapWithConcurrency(targets, 4, async (claim) => {
+        try {
+          const updated = await api.updateCompensationClaim(
+            competition.id,
+            claim.refereeId,
+            markPaid
+              ? { status: "pagado", expectedTotalAmount: claim.totalAmount }
+              : { status: statusAfterPaymentReversal(claim) },
+          );
+          setSummary((prev) => (prev ? applyClaimUpdate(prev, updated, competition) : prev));
+        } catch (err) {
+          failures.push(err instanceof Error ? err.message : `No se pudo guardar la de ${claim.refereeName}.`);
+        }
+      });
+      if (failures.length === 0) {
+        setError(null);
+        return;
+      }
+      setError(
+        targets.length === 1
+          ? failures[0]!
+          : `${failures.length} de ${targets.length} liquidaciones no se han marcado como pagadas. ${[...new Set(failures)].join(" ")}`,
+      );
+      load(true);
+    });
+    patchChainRef.current = run;
+    await run;
+    setPayingIds(new Set());
+  };
+
+  const onMarkPaid = async (claim: CompensationClaim) => {
+    const ok = await confirmar({
+      titulo: `¿Marcar como pagada la liquidación de ${claim.refereeName}?`,
+      detalle: `Importe: ${formatReceiptAmountEur(claim.totalAmount)}. Quedará bloqueada y no se podrá quitar al juez de la tarima. La aplicación no hace ninguna transferencia. Si te equivocas, podrás deshacerlo.`,
+      accion: "Marcar como pagada",
+    });
+    if (ok) await changePayment([claim], true);
+  };
+
+  const onMarkAllPaid = async () => {
+    const leftOut = claims.length - paid.length - payable.length;
+    const ok = await confirmar({
+      titulo:
+        payable.length === 1
+          ? "¿Marcar como pagada 1 liquidación?"
+          : `¿Marcar como pagadas ${payable.length} liquidaciones?`,
+      detalle: `Suman ${formatReceiptAmountEur(sumTotal(payable))}. Quedarán bloqueadas y no se podrá quitar a esos jueces de la tarima. La aplicación no hace ninguna transferencia.${
+        leftOut > 0
+          ? `\n${leftOut === 1 ? "Queda fuera 1 juez" : `Quedan fuera ${leftOut} jueces`} sin km o con la liquidación rechazada.`
+          : ""
+      }`,
+      accion: "Marcar como pagadas",
+    });
+    if (ok) await changePayment(payable, true);
+  };
+
+  const onUndoPaid = async (claim: CompensationClaim) => {
+    const ok = await confirmar({
+      titulo: `¿Deshacer el pago de ${claim.refereeName}?`,
+      detalle: `La liquidación de ${formatReceiptAmountEur(claim.totalAmount)} vuelve a estar sin pagar y se recalcula con la tarima actual. No devuelve dinero. Queda anotado en su desglose quién lo hizo y cuándo.`,
+      accion: "Deshacer pago",
+      peligro: true,
+    });
+    if (ok) await changePayment([claim], false);
+  };
 
   const toggleExpanded = (refereeId: string) => {
     setExpanded((prev) => {
@@ -406,9 +492,25 @@ export function CompensationBoard({
 
       <div className="flex flex-wrap items-center gap-2">
         {canManage && (
-          <Button type="button" size="sm" variant="outline" onClick={onRecalculate} disabled={pending}>
+          <Button type="button" size="sm" variant="outline" onClick={onRecalculate} disabled={pending || payingIds.size > 0}>
             {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
             <span className="ml-1.5">Recalcular funciones</span>
+          </Button>
+        )}
+        {canManage && payable.length > 1 && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => void onMarkAllPaid()}
+            disabled={pending || payingIds.size > 0}
+          >
+            {payingIds.size > 1 ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Banknote className="h-3.5 w-3.5" />
+            )}
+            <span className="ml-1.5">Marcar {payable.length} como pagadas</span>
           </Button>
         )}
         <div className="ml-auto text-right">
@@ -422,6 +524,11 @@ export function CompensationBoard({
             <p className="text-xs tabular-nums text-muted-foreground">
               {provisionalTotalLabel(readiness?.pendingTravelReferees.length ?? 0)}:{" "}
               {formatReceiptAmountEur(summary?.provisionalTotal ?? 0)}
+            </p>
+          )}
+          {paid.length > 0 && (
+            <p className="text-xs tabular-nums text-success">
+              Pagado: {formatReceiptAmountEur(sumTotal(paid))} · {paid.length} de {claims.length}
             </p>
           )}
         </div>
@@ -500,7 +607,7 @@ export function CompensationBoard({
                       {isPaid && (
                         <span
                           className="ml-2 rounded-md bg-success-muted px-1.5 py-0.5 text-2xs font-semibold text-success"
-                          title="Liquidación pagada: su importe ya no se puede cambiar."
+                          title={`Liquidación pagada ${paymentStamp(claim)}`.trim() + ": su importe ya no se puede cambiar."}
                         >
                           pagada
                         </span>
@@ -635,6 +742,7 @@ export function CompensationBoard({
                     </td>
                     {canManage && (
                       <td className="px-3 py-2">
+                        <div className="flex items-center justify-end gap-1.5">
                         <Button
                           type="button"
                           size="sm"
@@ -647,6 +755,47 @@ export function CompensationBoard({
                           <FileDown className="h-3.5 w-3.5" />
                           Recibo
                         </Button>
+                        {isPaid ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            className="h-8 gap-1 text-xs text-muted-foreground"
+                            disabled={pending || payingIds.size > 0}
+                            onClick={() => void onUndoPaid(claim)}
+                          >
+                            {payingIds.has(claim.refereeId) ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Undo2 className="h-3.5 w-3.5" />
+                            )}
+                            Deshacer pago
+                          </Button>
+                        ) : (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-8 gap-1 text-xs"
+                            disabled={!isPayable(claim) || pending || payingIds.size > 0}
+                            title={
+                              isPayable(claim)
+                                ? undefined
+                                : claim.status === "rechazado"
+                                  ? "Está rechazada: recalcula las funciones para reabrirla."
+                                  : "Faltan los km: sin ellos el importe no es definitivo."
+                            }
+                            onClick={() => void onMarkPaid(claim)}
+                          >
+                            {payingIds.has(claim.refereeId) ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                            )}
+                            Marcar pagada
+                          </Button>
+                        )}
+                        </div>
                       </td>
                     )}
                   </tr>
@@ -656,6 +805,14 @@ export function CompensationBoard({
                         <p className="mb-2 text-xs font-semibold text-muted-foreground">
                           Desglose · {claim.refereeName}
                         </p>
+                        {isPaid && paymentStamp(claim) && (
+                          <p className="mb-2 text-xs text-success">Pagada {paymentStamp(claim)}.</p>
+                        )}
+                        {claim.reviewComment && (
+                          <p className="mb-2 whitespace-pre-line text-xs text-muted-foreground">
+                            {claim.reviewComment}
+                          </p>
+                        )}
                         <ul className="space-y-3 text-sm">
                           {groupDutiesBySession(claim.dutyLines).map((group) => (
                             <li key={group.session} className="rounded-lg border border-border-muted/80 bg-background/50 px-3 py-2">
