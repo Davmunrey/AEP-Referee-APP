@@ -105,6 +105,33 @@ if (failures.length === 0) {
       detail: "tabla support_ticket_attachments (migración 035) no accesible",
       run: () => admin.from("support_ticket_attachments").select("id", { head: true }).limit(1),
     },
+    // Las dos consultas con incrustaciones del corte por temporada
+    // (supabase-seasons.ts y loadHubSeasonRows). Los tests usan un doble: aquí
+    // se comprueba que PostgREST las acepta. Leen un campeonato y no lo imprimen.
+    {
+      id: "SCHEMA-08",
+      detail: "campeonatos con sus asignaciones (estadísticas y compensación) no accesibles",
+      run: () =>
+        admin
+          .from("competitions")
+          .select("*, roster_assignments(slot_key, referee_id, cross_zone)")
+          .limit(1),
+    },
+    {
+      id: "SCHEMA-09",
+      detail: "temporadas del panel de compensación no accesibles",
+      run: () =>
+        admin
+          .from("competitions")
+          .select(
+            "fecha, roster_assignments(competition_id), claims:judge_compensation_claims(status), open_claims:judge_compensation_claims(status)",
+          )
+          .in("open_claims.status", ["borrador", "enviado", "aprobado"])
+          .limit(1, { referencedTable: "roster_assignments" })
+          .limit(1, { referencedTable: "claims" })
+          .limit(1, { referencedTable: "open_claims" })
+          .limit(1),
+    },
   ];
   for (const check of schemaChecks) {
     const { error } = await check.run();

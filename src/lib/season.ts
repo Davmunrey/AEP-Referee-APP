@@ -63,3 +63,45 @@ export function yearFromIso(date: string | null | undefined): number | null {
   const year = Number(match[1]);
   return year >= 1900 && year <= 2200 ? year : null;
 }
+
+// ── Corte por temporada de las pantallas que leen el histórico ──────────────
+//
+// Compensación y estadísticas leían todas las temporadas en cada visita. Ahora
+// cada pantalla carga una ventana; el resto sigue a un clic. Para mover el
+// corte basta con tocar esta sección.
+
+/**
+ * Temporadas que enseña el «Histórico por año» de las estadísticas. Es la parte
+ * cara: la cobertura de cada año se calcula con plantillas y asignaciones.
+ */
+export const ANALYTICS_HISTORY_SEASONS = 5;
+
+/** Intervalo de fechas ISO `[from, before)`. Sin `before`, abierto por arriba. */
+export interface SeasonRange {
+  from: string;
+  before?: string;
+}
+
+/** Desde el 1 de enero de `first` hasta el final de `last`. */
+export function seasonRange(first: number, last = first): SeasonRange {
+  return { from: `${first}-01-01`, before: `${last + 1}-01-01` };
+}
+
+export function inSeasonRange(date: string, range: SeasonRange): boolean {
+  return date >= range.from && (range.before === undefined || date < range.before);
+}
+
+/** Año pedido en `?year=`, o `undefined` si falta o no puede ser un año. */
+export function parseSeasonParam(value: string | null | undefined): number | undefined {
+  return yearFromIso(value) ?? undefined;
+}
+
+/**
+ * Temporadas del histórico: las últimas con campeonatos. Si se consulta una más
+ * antigua, la ventana retrocede hasta terminar en ella. `years`, ascendente.
+ */
+export function historySeasons(years: number[], selected: number): number[] {
+  const recent = years.slice(-ANALYTICS_HISTORY_SEASONS);
+  if (recent.length === 0 || selected >= recent[0]!) return recent;
+  return years.filter((y) => y <= selected).slice(-ANALYTICS_HISTORY_SEASONS);
+}

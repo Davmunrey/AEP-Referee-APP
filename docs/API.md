@@ -49,8 +49,8 @@ Estas dos, `POST /admin/users` y `POST /auth/judge-code` responden **400** si la
 |---|---|---|
 | `GET` | `/meta` | sesión |
 | `GET` | `/dashboard` | sesión |
-| `GET` | `/analytics` | sesión |
-| `GET` | `/analytics/export` | sesión |
+| `GET` | `/analytics` | sesión — `?year=` elige la temporada; el histórico trae como mucho cinco |
+| `GET` | `/analytics/export` | sesión — mismo `?year=` |
 | `GET` | `/regulations` | sesión |
 
 ## Campeonatos
@@ -188,7 +188,7 @@ Al guardar ficha juez o sede sin coordenadas, el servidor geocodifica con Nomina
 | `GET` | `/competitions/:id/compensation` | `canManageCompensation` |
 | `POST` | `/competitions/:id/compensation/recalculate` | `canManageCompensation` |
 | `PATCH` | `/competitions/:id/compensation/:refereeId` | `canManageCompensation` |
-| `GET` | `/compensation/hub` | `canManageCompensation` — panel central |
+| `GET` | `/compensation/hub` | `canManageCompensation` — panel central de una temporada (`?year=`; por defecto, la actual y lo ya programado después) |
 | `PATCH` | `/competitions/:id/compensation/:refereeId` | `canManageCompensation` — km manual, comparte, montaje, resp. Una liquidación `pagado` solo admite cambios de estado, comentario de revisión y notas de viaje (`423` si se toca el importe). |
 | `POST` | `/competitions/:id/compensation/:refereeId/distance` | `canManageCompensation` — calcula km con OSRM para un juez |
 | `POST` | `/competitions/:id/compensation/distances` | `canManageCompensation` — calcula km de todos (salta las pagadas) |

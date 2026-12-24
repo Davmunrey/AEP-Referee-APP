@@ -1,4 +1,3 @@
-import { cache } from "react";
 import {
   computeRosterCoverage,
   deriveCompetitionEstado,
@@ -344,9 +343,6 @@ export async function loadAllAssignments(): Promise<Map<string, AssignmentsMap>>
   }
   return result;
 }
-
-/** Dedup por petición SSR (layout + página comparten la misma carga). */
-export const cachedLoadAllAssignments = cache(loadAllAssignments);
 
 /**
  * Asignaciones solo de los campeonatos indicados (en tandas de 100 ids, cada

@@ -132,7 +132,7 @@ Desde **Exportar ▾** en la tarima (o el icono PDF en la lista de campeonatos) 
 
 Rol **`responsable_financiero_jueces`**: accede desde **Compensación** en el menú lateral.
 
-- Lista todos los campeonatos con jueces asignados en tarima.
+- Lista los campeonatos de la temporada con jueces asignados en tarima. Los años de la cabecera cambian de temporada, y un aviso enlaza las que tienen liquidaciones sin cerrar.
 - Muestra km pendientes, estado y total confirmado.
 - Botón **Abrir** → compensación del campeonato concreto.
 - Enlace a la guía en `/docs`.
@@ -246,7 +246,7 @@ Un delegado de zona solo da acceso a jueces de su zona. Si el e-mail de la ficha
 
 ![Estadísticas](images/07-estadisticas.png)
 
-- KPIs por año (campeonatos, plazas, cubiertas, jueces).
+- KPIs por año (campeonatos, plazas, cubiertas, jueces). El histórico enseña cinco temporadas; al elegir una más antigua, retrocede hasta ella.
 - Columna de cruce de zonas.
 - **Exportar CSV** para análisis externo.
 

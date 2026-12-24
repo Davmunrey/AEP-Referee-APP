@@ -5,10 +5,8 @@ import { addDaysIso, todayIso } from "@/lib/business-date";
 // Rendimiento de la analítica y del panel sin cambiar lo que enseñan:
 // - `loadAllAssignments` pide las páginas en paralelo cuando conoce el total,
 //   y sigue en serie (como siempre) cuando no lo conoce.
-// - La analítica lee `competitions` UNA vez (antes `select("*")` + otra
-//   lectura entera solo por la plantilla), recorre roster_assignments una vez
-//   (antes dos en un route handler, tres en la exportación) y el cruce
-//   cross-zona deja de ser una etapa aparte que releía todo el año.
+// - La analítica lee las fechas de los campeonatos y después, de una sola vez,
+//   las temporadas del histórico con su plantilla y sus asignaciones.
 // - El panel lee la última captura de salud y las alertas de sanción en la
 //   primera tanda, registra la captura nueva al terminar la respuesta, y solo
 //   pide las aprobaciones/ascensos pendientes.
@@ -24,6 +22,8 @@ type Call = {
   count?: string;
   eqs: [string, unknown][];
   ins: [string, unknown[]][];
+  gte?: [string, string];
+  lt?: [string, string];
   orders: string[];
   range?: [number, number];
   seq: number;
@@ -49,7 +49,9 @@ function query(table: string) {
     (tables[table] ?? []).filter(
       (r) =>
         call.eqs.every(([c, v]) => r[c] === v) &&
-        call.ins.every(([c, vs]) => vs.includes(r[c])),
+        call.ins.every(([c, vs]) => vs.includes(r[c])) &&
+        (!call.gte || String(r[call.gte[0]]) >= call.gte[1]) &&
+        (!call.lt || String(r[call.lt[0]]) < call.lt[1]),
     );
   const sorted = () =>
     [...filtered()].sort((a, b) => {
@@ -81,7 +83,9 @@ function query(table: string) {
   };
   q.eq = (c: string, v: unknown) => (call.eqs.push([c, v]), q);
   q.in = (c: string, v: unknown[]) => (call.ins.push([c, v]), q);
-  for (const m of ["gte", "lte", "lt", "gt", "neq", "is", "or", "not", "limit", "ilike", "contains"]) q[m] = () => q;
+  q.gte = (c: string, v: string) => ((call.gte = [c, v]), q);
+  q.lt = (c: string, v: string) => ((call.lt = [c, v]), q);
+  for (const m of ["lte", "gt", "neq", "is", "or", "not", "limit", "ilike", "contains"]) q[m] = () => q;
   q.order = (c: string) => (call.orders.push(c), q);
   q.insert = (row: Row) => {
     call.op = "insert";
@@ -308,26 +312,16 @@ describe("analítica: una sola carga", () => {
     tables.approval_proposals = [];
   });
 
-  it("lee competitions y roster_assignments una vez cada una", async () => {
+  it("una lectura de fechas y otra con plantilla y asignaciones", async () => {
     const res = await analyticsService.getAnalytics(admin, 2026);
-    const compReads = calls.filter((c) => c.table === "competitions");
-    expect(compReads).toHaveLength(1);
-    expect(compReads[0]!.select).toBe("*");
-    expect(compReads[0]!.orders).toEqual(["fecha", "id"]);
-    const fullPasses = calls.filter(
-      (c) => c.table === "roster_assignments" && !c.eqs.some(([col]) => col === "cross_zone"),
-    );
-    // Antes: getCompetitions y la analítica la recorrían cada una por su lado
-    // (fuera de un render RSC `cache()` no deduplica).
-    expect(fullPasses).toHaveLength(1);
-    // El cruce va filtrado en SQL, sin `.in()` por año, ordenado por la PK.
-    const cross = calls.filter((c) => c.table === "roster_assignments" && c !== fullPasses[0]);
-    expect(cross).toHaveLength(1);
-    expect(cross[0]!.eqs).toEqual([["cross_zone", true]]);
-    expect(cross[0]!.ins).toEqual([]);
-    expect(cross[0]!.orders).toEqual(["competition_id", "slot_key"]);
-    // Y en la misma tanda que el resto, no en una etapa posterior.
-    expect(cross[0]!.seq).toBeLessThan(calls.find((c) => c.table === "referees")!.seq);
+    const [fechas, temporadas, ...resto] = calls.filter((c) => c.table === "competitions");
+    expect(resto).toEqual([]);
+    expect(fechas!.select).toBe("fecha");
+    expect(temporadas!.select).toContain("roster_assignments(");
+    expect(temporadas!.orders).toEqual(["fecha", "id"]);
+    expect([temporadas!.gte, temporadas!.lt]).toEqual([["fecha", "2025-01-01"], ["fecha", "2027-01-01"]]);
+    // Las asignaciones vienen incrustadas: la tabla no se recorre.
+    expect(calls.filter((c) => c.table === "roster_assignments")).toEqual([]);
 
     expect(res.crossZoneSummary?.totalCrossZoneSlots).toBe(3);
     expect(res.activityByZone.find((z) => z.zona === "CENTRO")?.crossZoneSlots).toBe(1);
@@ -337,10 +331,46 @@ describe("analítica: una sola carga", () => {
     expect(res.availableYears).toEqual([2025, 2026]);
   });
 
-  it("la lista que devuelve es la misma que getCompetitions(user)", async () => {
+  it("el histórico lee cinco temporadas, y retrocede si se elige una más antigua", async () => {
+    tables.competitions = [2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026].map((y) =>
+      comp(`c${y}`, `${y}-12-31`, "CENTRO"),
+    );
+    tables.roster_assignments = [assignment("c2019", 0)];
+    const ventana = async (year?: number) => {
+      calls = [];
+      const res = await analyticsService.getAnalytics(admin, year);
+      const lectura = calls.filter((c) => c.table === "competitions")[1]!;
+      expect(res.availableYears).toHaveLength(9);
+      return { res, rango: [lectura.gte![1], lectura.lt![1]], años: res.yearlyHistory.map((h) => h.year) };
+    };
+    const actual = await ventana();
+    expect(actual.años).toEqual([2022, 2023, 2024, 2025, 2026]);
+    expect(actual.rango).toEqual(["2022-01-01", "2027-01-01"]);
+    // Dentro de la ventana, la tabla no se mueve al cambiar de año.
+    expect((await ventana(2023)).años).toEqual(actual.años);
+    const antigua = await ventana(2019);
+    expect(antigua.años).toEqual([2018, 2019]);
+    expect(antigua.rango).toEqual(["2018-01-01", "2020-01-01"]);
+    expect(antigua.res.totals).toMatchObject({ competitions: 1, filledSlots: 1 });
+  });
+
+  it("las propuestas se piden solo del año elegido", async () => {
+    tables.approval_proposals = [
+      { id: "p1", status: "rechazado", submitted_at: "2025-12-31T23:00:00+00:00", zona: "CENTRO" },
+      { id: "p2", status: "pendiente", submitted_at: "2026-02-01T10:00:00+00:00", zona: "CENTRO" },
+    ];
+    const res = await analyticsService.getAnalytics(admin, 2026);
+    expect(res.totals.pendingApprovals).toBe(1);
+    expect(res.rejectionRate).toBeNull();
+    const lectura = calls.find((c) => c.table === "approval_proposals")!;
+    expect([lectura.gte![1], lectura.lt![1]]).toEqual(["2026-01-01", "2027-01-01"]);
+  });
+
+  it("la lista que devuelve es la de getCompetitions(user) en el año elegido", async () => {
     for (const user of [admin, delegado("CENTRO"), delegado("Zona Inventada")]) {
       const { competitions } = await analyticsService.getAnalyticsWithCompetitions(user, 2026);
-      expect(competitions).toEqual(await competitionService.getCompetitions(user));
+      const todas = await competitionService.getCompetitions(user);
+      expect(competitions).toEqual(todas.filter((c) => c.fecha.startsWith("2026")));
     }
   });
 
@@ -355,11 +385,9 @@ describe("analítica: una sola carga", () => {
     expect(ilegible.crossZoneSummary?.totalCrossZoneSlots).toBe(0);
   });
 
-  it("un fallo del cruce cross-zona sigue tumbando la analítica", async () => {
-    // El primer `.range()` de roster_assignments es el de la carga completa o
-    // el del cruce según el orden de la tanda; cualquiera de los dos propaga.
-    failAssignmentsRangeAt = 2;
-    await expect(analyticsService.getAnalytics(admin, 2026)).rejects.toThrow(/roster_assignments/);
+  it("un fallo al leer los campeonatos tumba la analítica", async () => {
+    failTable = "competitions";
+    await expect(analyticsService.getAnalytics(admin, 2026)).rejects.toThrow(/competitions/);
   });
 });
 
@@ -461,11 +489,9 @@ describe("exportación CSV: una sola carga", () => {
     const section = body.split("CAMPEONATOS_AÑO_ACTIVO")[1]!.split("CAMPEONATOS_CRITICOS")[0]!;
     expect(section).toContain("Open a26");
     expect(section).not.toContain("Open a25");
-    // Una pasada por competitions y otra por roster_assignments (más el cruce).
-    expect(calls.filter((c) => c.table === "competitions")).toHaveLength(1);
-    expect(
-      calls.filter((c) => c.table === "roster_assignments" && !c.eqs.length),
-    ).toHaveLength(1);
+    // Las fechas y la ventana, nada más.
+    expect(calls.filter((c) => c.table === "competitions")).toHaveLength(2);
+    expect(calls.filter((c) => c.table === "roster_assignments")).toEqual([]);
   });
 
   it("un fallo de carga sigue devolviendo error, no un CSV a medias", async () => {
