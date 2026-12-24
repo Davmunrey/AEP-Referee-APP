@@ -19,7 +19,7 @@ import { dataService } from "@/server/services";
 import { ArrowLeft, Pencil } from "lucide-react";
 import { RefereeArbitrajePanel } from "@/components/referees/referee-arbitraje-panel";
 import { RefereeSanctionsPanel } from "@/components/referees/referee-sanctions-panel";
-import { canManageSanctions } from "@/lib/permissions";
+import { canManageSanctions, canViewSanctions } from "@/lib/permissions";
 import { DeleteRefereeButton } from "./delete-referee-button";
 import { RefereePortalAccess } from "@/components/referees/referee-portal-access";
 import { getJudgeAccessStatuses } from "@/server/services/judge-accounts";
@@ -68,6 +68,7 @@ export default async function RefereeDetailPage({ params }: RefereePageProps) {
   const canEdit = canManageJudges(user);
   const portalAccess = canEdit ? await getJudgeAccessStatuses([rawReferee]) : undefined;
   const portalStatus = portalAccess?.statuses[rawReferee.id];
+  const canSeeSanctions = canViewSanctions(user, referee.zona);
   const canSanction = canManageSanctions(user, referee.zona);
   const canDelete = user.role === "super_admin" || user.role === "delegado_jueces";
 
@@ -247,7 +248,7 @@ export default async function RefereeDetailPage({ params }: RefereePageProps) {
         </CardContent>
       </Card>
 
-      {(canSanction || sanctions.length > 0 || activeSanction) && (
+      {canSeeSanctions && (canSanction || sanctions.length > 0 || activeSanction) && (
         <RefereeSanctionsPanel
           refereeId={referee.id}
           zonaName={zoneName}

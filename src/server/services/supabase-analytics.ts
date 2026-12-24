@@ -17,6 +17,7 @@ import type {
 } from "@/lib/types";
 import { mapActivity, mapCompetition } from "@/server/db/mappers";
 import { getRegulationsCached } from "@/server/cache/static-data";
+import { canSeeActivity, canSeeSanctionStatus, SANCTION_ACTIVITY } from "@/lib/permissions";
 import { expireStaleSanctions, getSanctionAlerts } from "@/server/services/referee-sanctions";
 import {
   applyLastHealthSnapshot,
@@ -103,6 +104,15 @@ export const analyticsService = {
       refereeQuery = refereeQuery.eq("zona", userZone);
     }
 
+    // Quien no ve sanciones tampoco las lee en el registro de actividad. Se
+    // excluyen en la consulta para que el `limit(20)` siga trayendo veinte.
+    let activityQuery = supabase.from("activity_log").select("*");
+    if (!canSeeSanctionStatus(user.role)) {
+      for (const texto of Object.values(SANCTION_ACTIVITY)) {
+        activityQuery = activityQuery.not("accion", "like", `${texto}%`);
+      }
+    }
+
     // Todas paginadas y con el error a la vista: el panel es la portada, y una
     // pantalla de ceros —«sin campeonatos», «cobertura 0 %», «nada pendiente»—
     // es una afirmación sobre la temporada, no un hueco. El registro de
@@ -123,7 +133,7 @@ export const analyticsService = {
       fetchAllPagesOf<Record<string, unknown>>("competitions", (from, to) =>
         competitionQuery.range(from, to),
       ),
-      supabase.from("activity_log").select("*").order("created_at", { ascending: false }).limit(20),
+      activityQuery.order("created_at", { ascending: false }).limit(20),
       fetchAllPagesOf<{ estado: string; disp?: boolean; zona?: unknown }>("referees", (from, to) =>
         refereeQuery.range(from, to),
       ),
@@ -192,6 +202,7 @@ export const analyticsService = {
     });
     const activityItems = (activity ?? [])
       .map((r) => mapActivity(r as Record<string, unknown>))
+      .filter((item) => canSeeActivity(item, user.role))
       .filter((item) => zoneScopeOf(user).kind === "all" || competitionNames.has(item.evento));
     const scopedReferees = ((referees ?? []) as { estado: string; disp?: boolean; zona?: unknown }[]).filter(
       (r) => visibleEnZona(String(r.zona ?? "")),

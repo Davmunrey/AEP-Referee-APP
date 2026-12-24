@@ -102,7 +102,7 @@ octubre (PRs #76–#187):
 | Varias solicitudes de ascenso pendientes | **Resuelto en código** (#147): el servicio responde `409` si el juez ya tiene una pendiente. Sin índice único en base de datos. |
 | Zonas como texto libre | **Mitigado** (#151–#168, #158): todas las comparaciones canonicalizan alias y tildes con `resolveZoneCode`/`zonesMatch`, y los permisos zonales son *fail-closed*. Sigue sin clave ajena contra `zones`. |
 | Campeonato sin zona invisible para el delegado | **Mitigado** (#154): las importaciones de calendario (PDF y CSV) avisan de cada campeonato que nace sin zona. El alta manual rechaza una zona que no se reconoce (sin zona sigue siendo posible para AEP Nacional). |
-| Expediente disciplinario visible para todos | **Acotado** (#151, #167): un delegado de zona solo lee las sanciones de su zona, y sin zona no lee ninguna. Para el resto de roles sigue siendo una decisión de producto. |
+| Expediente disciplinario visible para todos | **Acotado** (#151, #167): un delegado de zona solo lee las sanciones de su zona, y sin zona no lee ninguna. El responsable financiero y `solo_ver` no ven ni el expediente ni el estado «Sancionado» (tabla `SANCTION_ACCESS` en `src/lib/permissions.ts`). |
 | Estado sancionador derivado desde el código | Sin cambios de esquema; la liberación de una ficha que no se pudo actualizar se reintenta (#145). |
 | Claves ajenas sin índice | **Resuelto** (migración `039`). |
 | Lecturas sin acotar | Todas las lecturas que crecen paginan con desempate estable (#122, #138, #178, #187); el hub carga una temporada y la analítica, cinco; las demás se eligen en pantalla (`src/lib/season.ts`). |

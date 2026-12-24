@@ -106,7 +106,7 @@ Lógica de formato pura en `src/lib/quadrant-html.ts` y `src/lib/quadrant-excel.
 | `PATCH` | `/referees/:id` | no `solo_ver`; zona limitada |
 | `DELETE` | `/referees/:id` | nacional |
 | `POST` | `/referees/import` | nacional |
-| `GET/POST` | `/referees/:id/sanctions` | sesión / gestor |
+| `GET/POST` | `/referees/:id/sanctions` | nacional, o delegado en su zona |
 | `POST` | `/referees/portal-access` | gestor de jueces; `{ refereeIds }` (1–200). Da acceso al portal: crea la cuenta (sin correo) y devuelve un código por juez, que no se vuelve a poder leer; el delegado de zona solo a jueces de su zona (si la lista lleva uno de fuera, no invita a nadie). Devuelve el resultado por juez (`invitado`, `enlace-reenviado`, `reactivado`, `sin-email`, `email-en-uso`, `error`) |
 | `GET` | `/referees/portal-access?ids=` | gestor de jueces; `{ statuses, codeExpiry }`: estado de acceso (`sin-acceso`, `codigo-pendiente`, `con-acceso`, `revocado`) y caducidad de los códigos sin usar |
 | `POST` | `/referees/:id/portal-access` | gestor de jueces (zona); da acceso o un código nuevo (anula el anterior; sirve para contraseñas olvidadas) |
@@ -129,7 +129,8 @@ Las revisiones (`/approvals/:id/review`, `/promotions/:id/review`) exigen `appro
 
 | Método | Ruta | Permiso |
 |---|---|---|
-| `GET/POST` | `/referees/:id/sanctions` | sesión / no `solo_ver` (alta) |
+| `GET` | `/referees/:id/sanctions` | `canViewSanctions`: nacional, o delegado en su zona |
+| `POST` | `/referees/:id/sanctions` | `canManageSanctions` (zona) |
 | `PATCH` | `/sanctions/:id` | no `solo_ver`; `canManageSanctions` (zona) — body `{ action }` |
 | `POST` | `/sanctions/:id/notify` | no `solo_ver`; `canManageSanctions` (zona) — marca como notificada |
 
