@@ -167,7 +167,8 @@ function JudgesRegistryImportDialog({ open, onClose }: JudgesRegistryImportProps
         <span>
           Reemplazar el censo: elimina los jueces que ya no estén en este Excel y
           reimporta el resto. <strong>No borra campeonatos ni cuadrantes</strong>, y
-          conserva a los jueces ya asignados en alguna tarima.
+          conserva a los jueces asignados en alguna tarima o con historial (sanciones,
+          liquidaciones, exámenes, informes o ascensos).
         </span>
       </label>
 
@@ -229,7 +230,7 @@ function JudgesRegistryImportDialog({ open, onClose }: JudgesRegistryImportProps
           {preview.replaceRequested ? (
             <p className="rounded-md border border-warning-border bg-warning-muted px-3 py-2 text-xs text-warning">
               Al confirmar se eliminarán los jueces que no estén en este Excel (salvo
-              los ya asignados en tarima). Los campeonatos y cuadrantes no se tocan.
+              los asignados en tarima o con historial). Los campeonatos y cuadrantes no se tocan.
             </p>
           ) : null}
         </div>

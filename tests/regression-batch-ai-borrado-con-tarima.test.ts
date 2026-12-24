@@ -97,7 +97,7 @@ describe("borrar un juez que sigue en una tarima", () => {
     };
 
     await expect(refereeService.deleteReferee("j001")).rejects.toThrow(
-      /una designación o una solicitud de ascenso/,
+      /una designación, una solicitud de ascenso/,
     );
   });
 

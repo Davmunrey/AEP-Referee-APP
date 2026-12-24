@@ -173,7 +173,7 @@ Los totales de viaje y alojamiento no se confirman hasta que todos los km estén
 - **Arbitrajes por año natural**: la ficha del juez incluye un **selector de año** más la opción **«Histórico»** (agregado de todos los años). Por defecto muestra el año natural más reciente con actividad (censo vigente). En el **directorio** hay un **filtro de censo por año** para ver quién arbitró en cada año natural, separado del histórico.
 - La cabecera de la ficha muestra nivel, estado y disponibilidad. **No disponible** significa que el juez no aparecerá al montar tarimas.
 - Historial real por campeonato (sesión, rol, hueco, flags compartido/intercambio), sanciones, exámenes, informes y ascensos.
-- **Importar Excel maestro**: alta/actualización masiva del registro (solo AEP Nacional). La opción **«reemplazar censo»** reimporta el Excel completo de forma segura: solo borra los jueces **ausentes del Excel y no asignados** a ninguna tarima; **no toca campeonatos ni cuadrantes** y conserva (avisando) a los jueces ya asignados.
+- **Importar Excel maestro**: alta/actualización masiva del registro (solo AEP Nacional). La opción **«reemplazar censo»** reimporta el Excel completo de forma segura: solo borra los jueces **no asignados** a ninguna tarima y **sin historial** (liquidaciones, sanciones, exámenes, informes o ascensos); **no toca campeonatos ni cuadrantes** y conserva (avisando) a los demás.
 - **+ Nuevo juez**: alta individual.
 
 ---

@@ -233,6 +233,9 @@ export const examsService = {
       motivo: input.motivo ?? null,
     };
     const { data, error } = await supabase.from("promotion_requests").insert(row).select().single();
+    // Dos peticiones a la vez pasan las dos la comprobación de arriba; la
+    // segunda choca aquí con el índice único de la 047.
+    if (error?.code === "23505") throw new UserFacingServiceError(PROMOCION_YA_PENDIENTE);
     if (error) throw error;
     return mapPromotion(data as Record<string, unknown>);
   },

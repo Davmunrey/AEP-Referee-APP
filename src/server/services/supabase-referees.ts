@@ -23,6 +23,7 @@ import {
 import {
   RefereeAssignedError,
   RefereeHasClaimsError,
+  RefereeHasHistoryError,
   RefereePromotionsError,
   UserFacingServiceError,
 } from "@/lib/competitions/service-types";
@@ -283,9 +284,10 @@ export const refereeService = {
 
   deleteReferee: async (id: string): Promise<boolean> => {
     const supabase = db();
-    // Las liquidaciones cuelgan del juez con ON DELETE CASCADE (024:17), igual
+    // Las liquidaciones colgaban del juez con ON DELETE CASCADE (024:17), igual
     // que las del campeonato: borrar la ficha se llevaba su dinero, incluido el
-    // ya pagado. Mismo corte que en deleteCompetition.
+    // ya pagado. Mismo corte que en deleteCompetition; la 047 lo pone también
+    // en la base.
     const { count: claims, error: claimsError } = await supabase
       .from("judge_compensation_claims")
       .select("id", { count: "exact", head: true })
@@ -339,17 +341,40 @@ export const refereeService = {
       throw new RefereePromotionsError(promotions ?? 0);
     }
 
+    // Sanciones, exámenes e informes: hasta la 047 caían en cascada con la
+    // ficha y aquí nadie lo comprobaba.
+    const contarHistorial = async (tabla: string): Promise<number> => {
+      const { count, error: countError } = await supabase
+        .from(tabla)
+        .select("id", { count: "exact", head: true })
+        .eq("referee_id", id);
+      if (countError && !isMissingTableError(countError)) {
+        throw new Error(
+          `No se pudo comprobar el historial del juez (${tabla}: ${countError.message}). No se ha borrado nada.`,
+        );
+      }
+      return countError ? 0 : (count ?? 0);
+    };
+    const [sanciones, examenes, informes] = await Promise.all([
+      contarHistorial("referee_sanctions"),
+      contarHistorial("referee_exams"),
+      contarHistorial("referee_reports"),
+    ]);
+    if (sanciones + examenes + informes > 0) {
+      throw new RefereeHasHistoryError({ sanciones, examenes, informes });
+    }
+
     // select("id") devuelve las filas borradas: sin él, borrar un id
     // inexistente respondía {deleted:true} en vez de 404.
     const { data, error } = await supabase.from("referees").delete().eq("id", id).select("id");
-    // 23503 = foreign_key_violation entre la comprobación y el borrado. No se
-    // puede afirmar cuál de las dos referencias lo bloquea —la tarima o una
-    // solicitud de ascenso—, así que no se elige una: decir «está designado en
-    // 1 campeonato» cuando lo que hay es un ascenso manda a buscar donde no
-    // está.
-    if (error?.code === "23503") {
+    // 23503 = foreign_key_violation entre la comprobación y el borrado (23001,
+    // restrict_violation, es como lo llama PostgreSQL 18 en una clave RESTRICT).
+    // No se puede afirmar cuál de las referencias lo bloquea, así que no se
+    // elige una: decir «está designado en 1 campeonato» cuando lo que hay es un
+    // ascenso manda a buscar donde no está.
+    if (error?.code === "23503" || error?.code === "23001") {
       throw new UserFacingServiceError(
-        "Algo que depende de este juez se creó mientras se borraba (una designación o una solicitud de ascenso). Recarga y vuelve a intentarlo.",
+        "Algo que depende de este juez se creó mientras se borraba (una designación, una solicitud de ascenso o un registro de su historial). Recarga y vuelve a intentarlo.",
       );
     }
     // Cualquier otro error del borrado se decía como «Juez no encontrado»,

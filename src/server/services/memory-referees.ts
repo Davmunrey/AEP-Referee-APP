@@ -17,6 +17,7 @@ import {
   RefereeAssignedError,
   RefereePromotionsError,
   RefereeHasClaimsError,
+  RefereeHasHistoryError,
 } from "@/lib/competitions/service-types";
 import { buildMemoryCompetitionHistory } from "./memory-helpers";
 
@@ -144,7 +145,7 @@ export async function deleteReferee(id: string): Promise<boolean> {
   const idx = store.referees.findIndex((r) => r.id === id);
   if (idx < 0) return false;
   // Mismo corte que el twin de Supabase: la liquidación no se tira por borrar
-  // una ficha (allí la clave ajena es ON DELETE CASCADE). El store de
+  // una ficha (allí la clave ajena es ON DELETE RESTRICT). El store de
   // compensación se lee por globalThis, igual que en deleteCompetition, para no
   // cerrar un ciclo de imports.
   const claimsStore = (
@@ -168,6 +169,13 @@ export async function deleteReferee(id: string): Promise<boolean> {
   // solicitud se quedaba apuntando a un juez que ya no existe.
   const promotions = store.promotions.filter((p) => p.refereeId === id).length;
   if (promotions > 0) throw new RefereePromotionsError(promotions);
+  const delJuez = (fila: { refereeId?: string | null }) => fila.refereeId === id;
+  const sanciones = store.sanctions.filter(delJuez).length;
+  const examenes = store.exams.filter(delJuez).length;
+  const informes = store.reports.filter(delJuez).length;
+  if (sanciones + examenes + informes > 0) {
+    throw new RefereeHasHistoryError({ sanciones, examenes, informes });
+  }
   store.referees.splice(idx, 1);
   return true;
 }

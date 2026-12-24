@@ -99,8 +99,8 @@ octubre (PRs #76–#187):
 
 | Punto | Estado |
 |---|---|
-| Reimportar el censo borraba historial | **Resuelto en código** (#112): un juez con sanciones, tarima o liquidaciones no se borra al reemplazar el censo, y la columna «activo» del Excel ya no levanta una sanción viva. La protección en base de datos (`ON DELETE RESTRICT`) sigue siendo una decisión pendiente. |
-| Varias solicitudes de ascenso pendientes | **Resuelto en código** (#147): el servicio responde `409` si el juez ya tiene una pendiente. Sin índice único en base de datos. |
+| Reimportar el censo borraba historial | **Resuelto en código** (#112): un juez con sanciones, tarima o liquidaciones no se borra al reemplazar el censo, y la columna «activo» del Excel ya no levanta una sanción viva. **Y en base de datos** (`047`): sanciones, liquidaciones, exámenes e informes pasan a `ON DELETE RESTRICT`. El borrado de una ficha suelta tampoco comprobaba sanciones, exámenes ni informes; ahora responde `409`. |
+| Varias solicitudes de ascenso pendientes | **Resuelto en código** (#147): el servicio responde `409` si el juez ya tiene una pendiente. **Y en base de datos** (`047`): índice único parcial, que cierra la carrera entre dos peticiones simultáneas. |
 | Zonas como texto libre | **Mitigado** (#151–#168, #158): todas las comparaciones canonicalizan alias y tildes con `resolveZoneCode`/`zonesMatch`, y los permisos zonales son *fail-closed*. Sigue sin clave ajena contra `zones`. |
 | Campeonato sin zona invisible para el delegado | **Mitigado** (#154): las importaciones de calendario (PDF y CSV) avisan de cada campeonato que nace sin zona. El alta manual rechaza una zona que no se reconoce (sin zona sigue siendo posible para AEP Nacional). |
 | Expediente disciplinario visible para todos | **Acotado** (#151, #167): un delegado de zona solo lee las sanciones de su zona, y sin zona no lee ninguna. Para el resto de roles sigue siendo una decisión de producto. |
