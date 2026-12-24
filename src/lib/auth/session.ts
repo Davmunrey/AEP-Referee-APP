@@ -132,16 +132,13 @@ export async function resolveSessionUser(admin: AdminClient, user: User): Promis
 
   if (!profile || !(profile as ProfileRow).activo) return null;
   const sessionUser = profileToSessionUser(profile as ProfileRow);
-  // Solo para el rol juez: la zona del personal de gestión sale de su perfil y
-  // así se queda. Sin ficha embebida (perfil recién creado por ensureProfile, o
+  // La zona del personal de gestión sale de su perfil y así se queda, aunque
+  // tenga ficha de juez: solo le abre además el portal. Sin ficha embebida (perfil recién creado por ensureProfile, o
   // juez sin enlazar) `getJudgeSession` hace la lectura aparte como siempre.
-  if (sessionUser.role === "juez") {
-    const ficha = linkedReferee(profile);
-    if (ficha) {
-      return { ...sessionUser, refereeId: ficha.id, zona: resolveZoneCode(ficha.zona) ?? undefined };
-    }
-  }
-  return sessionUser;
+  const ficha = linkedReferee(profile);
+  if (!ficha) return sessionUser;
+  if (sessionUser.role !== "juez") return { ...sessionUser, refereeId: ficha.id };
+  return { ...sessionUser, refereeId: ficha.id, zona: resolveZoneCode(ficha.zona) ?? undefined };
 }
 
 /**
@@ -230,8 +227,11 @@ export const getSession = cache(async (): Promise<SessionUser | null> => {
  */
 export const getJudgeSession = cache(async (): Promise<SessionUser | null> => {
   const user = await getAuthenticatedUser();
-  if (!user || user.role !== "juez") return null;
-  if (user.refereeId) return user;
+  if (!user) return null;
+  if (user.role === "juez" && user.refereeId) return user;
+  // Personal de gestión sin ficha enlazada: no hay portal, y no hace falta
+  // preguntarlo otra vez (la ficha llega con el perfil).
+  if (user.role !== "juez" && !user.refereeId) return null;
   const { data, error } = await createAdminClient()
     .from("referees")
     .select("id, zona")
@@ -239,7 +239,8 @@ export const getJudgeSession = cache(async (): Promise<SessionUser | null> => {
     .maybeSingle();
   if (error) throw new SessionProfileReadError(error.message);
   if (!data) return null;
-  return { ...user, refereeId: String(data.id), zona: resolveZoneCode(String(data.zona ?? "")) ?? undefined };
+  // Dentro del portal es un juez y nada más, tenga el rol que tenga fuera.
+  return { ...user, role: "juez", refereeId: String(data.id), zona: resolveZoneCode(String(data.zona ?? "")) ?? undefined };
 });
 
 /**

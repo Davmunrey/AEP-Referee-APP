@@ -212,13 +212,13 @@ Al volver a aprobar una tarima, quien ya había confirmado y sigue en los mismos
 
 **La campana**
 
-Arriba a la derecha (en el panel y en el portal). Avisa de convocatorias nuevas, peticiones de otras zonas y sus respuestas, el cierre de una convocatoria al día siguiente, las designaciones y sus cambios (fecha, sede o dejar de estar designado) y los jueces que no pueden ir. Al abrirla, los avisos quedan leídos.
+Arriba a la derecha (en el panel y en el portal). Avisa de convocatorias nuevas, peticiones de otras zonas y sus respuestas, el cierre de una convocatoria al día siguiente, las designaciones y sus cambios (fecha, sede o dejar de estar designado) y los jueces que no pueden ir. Quien se apuntó se entera también si la convocatoria se cancela, si se quita su sesión o si la tarima aprobada no cuenta con él; y quien envió una tarima, de si se aprueba o se rechaza y por qué. Al abrirla, los avisos quedan leídos.
 
 ---
 
 ## 7b. Portal del juez
 
-Cada juez del censo puede tener su propia cuenta para ver sus designaciones y apuntarse a convocatorias. Solo entra a su portal: no ve el directorio, ni otras fichas, ni las tarimas.
+Cada juez del censo puede tener su propia cuenta para ver sus designaciones y apuntarse a convocatorias. Solo entra a su portal: no ve el directorio, ni otras fichas, ni las tarimas. Si un delegado también es juez, usa una sola cuenta: con el e-mail de su cuenta de gestión en su ficha, **Dar acceso** la enlaza sin código y le aparece **Mi portal de juez** en el menú de su nombre.
 
 **Dar acceso**
 
@@ -231,7 +231,7 @@ La aplicación no envía correos: el acceso se da con un **código** que le pasa
 - Si un juez no tiene código, puede pedirlo desde **Soy juez › No tengo código**: te llega un aviso a la campana con el enlace a su ficha.
 - **Retirar acceso** corta la entrada al momento y anula su código pendiente.
 
-Un delegado de zona solo da acceso a jueces de su zona. Si el e-mail de la ficha ya es de una cuenta de gestión (un delegado que también es juez), no se le da acceso de juez: avisa al Comité.
+Un delegado de zona solo da acceso a jueces de su zona. Si el e-mail de la ficha es el de una cuenta de gestión (un delegado que también es juez), no hace falta código: entra al portal con esa cuenta. Si después cambias el e-mail de la ficha, deja de abrirlo hasta que vuelvas a **Dar acceso**.
 
 **Lo que ve el juez** (pensado para el móvil)
 

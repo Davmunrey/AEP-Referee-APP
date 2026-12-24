@@ -13,11 +13,11 @@ export const metadata = {
 };
 
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
-  const judge = await getJudgeSession();
+  const [judge, gestion] = await Promise.all([getJudgeSession(), getSession()]);
   if (!judge) {
-    // El personal de gestión tiene su panel; el portal habla siempre en
-    // nombre de un juez y no tiene nada que enseñarle.
-    if (await getSession()) redirect("/");
+    // El personal de gestión sin ficha de juez tiene su panel; el portal habla
+    // siempre en nombre de un juez y no tiene nada que enseñarle.
+    if (gestion) redirect("/");
     redirect(SIGN_IN_SIN_ACCESO);
   }
   const notificaciones = await dataService.getBandejaNotificaciones(judge.id).catch((err) => {
@@ -26,7 +26,7 @@ export default async function PortalLayout({ children }: { children: React.React
   });
   afterResponse(() => revisarConvocatorias());
   return (
-    <PortalShell nombre={judge.nombre} iniciales={judge.iniciales} notificaciones={notificaciones}>
+    <PortalShell nombre={judge.nombre} iniciales={judge.iniciales} notificaciones={notificaciones} conPanel={!!gestion}>
       {children}
     </PortalShell>
   );

@@ -254,7 +254,7 @@ describe("estado de acceso al portal: perfiles y códigos a la vez", () => {
           { id: "u1", activo: true, role: "juez" },
           { id: "u2", activo: false, role: "juez" },
           { id: "u3", activo: true, role: "juez" },
-          // Una cuenta que no es de juez no cuenta como acceso.
+          // Un delegado que también es juez entra con su cuenta de gestión.
           { id: "u4", activo: true, role: "delegado_zona" },
         ]);
       }
@@ -270,7 +270,7 @@ describe("estado de acceso al portal: perfiles y códigos a la vez", () => {
       j1: "codigo-pendiente",
       j2: "revocado",
       j3: "con-acceso",
-      j4: "sin-acceso",
+      j4: "cuenta-de-gestion",
       j5: "sin-acceso",
     });
     expect(value?.codeExpiry).toEqual({ j1: "2026-12-01T00:00:00Z" });

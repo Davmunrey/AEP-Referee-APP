@@ -9,7 +9,8 @@ import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { isMemoryJudgeAccountActive } from "@/server/judge-memory";
 import { getStore } from "@/server/store";
 
-async function activos(ids: string[], role: string): Promise<string[]> {
+/** De esas cuentas, las activas. El rol da igual: un delegado también puede ser juez. */
+async function activos(ids: string[]): Promise<string[]> {
   if (ids.length === 0) return [];
   const out: string[] = [];
   for (let i = 0; i < ids.length; i += 200) {
@@ -17,7 +18,6 @@ async function activos(ids: string[], role: string): Promise<string[]> {
       .from("profiles")
       .select("id")
       .in("id", ids.slice(i, i + 200))
-      .eq("role", role)
       .eq("activo", true);
     if (error) throw new Error(`profiles: ${error.message}`);
     out.push(...(data ?? []).map((r) => String(r.id)));
@@ -44,7 +44,7 @@ export async function cuentasDeJueces(refereeIds: string[]): Promise<string[]> {
     if (error) throw new Error(`referees: ${error.message}`);
     userIds.push(...(data ?? []).map((r) => String(r.user_id)));
   }
-  return activos(userIds, "juez");
+  return activos(userIds);
 }
 
 /** Cuentas de juez activas de una zona. */
@@ -62,7 +62,7 @@ export async function cuentasDeJuecesDeZona(zona: string): Promise<string[]> {
     .eq("zona", code)
     .not("user_id", "is", null);
   if (error) throw new Error(`referees: ${error.message}`);
-  return activos((data ?? []).map((r) => String(r.user_id)), "juez");
+  return activos((data ?? []).map((r) => String(r.user_id)));
 }
 
 /** Delegados de zona activos de esa zona. */

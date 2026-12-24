@@ -280,6 +280,45 @@ export async function actualizarConvocatoria(
   return updated;
 }
 
+/**
+ * Lo que cambió en la convocatoria y afecta a quien ya se había apuntado: que
+ * se cancele o que quiten una de sus sesiones. Cerrar el plazo o moverlo no cambia nada para quien ya está dentro.
+ */
+export async function notificarCambioDeConvocatoria(
+  antes: Convocatoria,
+  ahora: Convocatoria,
+  competition: Competition,
+): Promise<void> {
+  if (isCompetitionPast(competition)) return;
+  try {
+    const cancelada = ahora.estado === "cancelada" && antes.estado !== "cancelada";
+    const quitadas = new Set(antes.sesiones.filter((s) => !ahora.sesiones.includes(s)));
+    if (!cancelada && quitadas.size === 0) return;
+    // Quien ya está designado tiene que ir igual: cancelar la convocatoria no
+    // toca la tarima aprobada, y este aviso le diría lo contrario.
+    const designados = new Set(await juecesYaDesignados(competition));
+    const inscripciones = (await dataService.listInscripciones(ahora.id)).filter((i) => !designados.has(i.refereeId));
+    if (cancelada) {
+      await avisar(await cuentasDeJueces([...new Set(inscripciones.map((i) => i.refereeId))]), {
+        tipo: "convocatoria-cambio",
+        titulo: `Convocatoria cancelada: ${competition.nombre}`,
+        cuerpo: `${fechasYSede(competition)}. Te habías apuntado; ya no hace falta que reserves la fecha.`,
+        href: "/portal/convocatorias",
+      });
+      return;
+    }
+    const afectados = inscripciones.filter((i) => quitadas.has(i.sesion)).map((i) => i.refereeId);
+    await avisar(await cuentasDeJueces([...new Set(afectados)]), {
+      tipo: "convocatoria-cambio",
+      titulo: `Cambia la convocatoria: ${competition.nombre}`,
+      cuerpo: "Se ha quitado una sesión a la que te habías apuntado. Mira si puedes ir a otra.",
+      href: `/portal/convocatorias/${ahora.id}`,
+    });
+  } catch (err) {
+    console.error("[convocatorias.notificarCambioDeConvocatoria]", err);
+  }
+}
+
 // ── Portal ─────────────────────────────────────────────────────────────────
 
 /**
@@ -520,13 +559,13 @@ function plazasDeSesion(session: RosterSession | undefined): number {
 }
 
 /**
- * No hay planificador: la revisión corre cuando alguien abre el panel, una
- * tarima o el portal, como mucho cada 5 minutos por instancia. Lo que escribe
- * es condicional (`ampliada_at IS NULL`, claves de aviso únicas), así que dos
- * instancias a la vez no duplican nada.
+ * Corre una vez al día (cron de Vercel) y además cuando alguien abre el panel,
+ * una tarima o el portal, como mucho cada 5 minutos por instancia. Lo que
+ * escribe es condicional (`ampliada_at IS NULL`, claves de aviso únicas), así
+ * que dos instancias a la vez no duplican nada. Devuelve `false` si falló.
  */
-export async function revisarConvocatorias(now = Date.now()): Promise<void> {
-  if (now - ultimaRevision < CADA) return;
+export async function revisarConvocatorias(now = Date.now()): Promise<boolean> {
+  if (now - ultimaRevision < CADA) return true;
   ultimaRevision = now;
   try {
     const hoy = todayIso();
@@ -569,8 +608,12 @@ export async function revisarConvocatorias(now = Date.now()): Promise<void> {
         clave: `conv:${c.id}:cierra:${c.cierraEl}`,
       });
     }
+    return true;
   } catch (err) {
     console.error("[convocatorias.revisar]", err);
+    // La próxima llamada la repite, sin esperar los 5 minutos.
+    ultimaRevision = 0;
+    return false;
   }
 }
 
@@ -680,8 +723,41 @@ export async function notificarDesignacion(
       href: "/portal/sesiones",
       clave: `desig-baja:${competitionId}:${aprobacionId}`,
     });
+
+    // Quien se apuntó y no ha entrado lo sabe ya, y no la víspera. Una vez por
+    // convocatoria: reabrir y aprobar otra vez la tarima no lo repite.
+    const convocatoria = await dataService.getLiveConvocatoria(competitionId);
+    if (!convocatoria) return;
+    const apuntados = new Set((await dataService.listInscripciones(convocatoria.id)).map((i) => i.refereeId));
+    await avisar(await cuentasDeJueces([...apuntados].filter((id) => !ahora.has(id) && !antes.has(id))), {
+      tipo: "no-seleccionado",
+      titulo: `Esta vez no estás en ${competition.nombre}`,
+      cuerpo: `${fechasYSede(competition)}. La tarima ya está cerrada. Gracias por apuntarte; si hay una baja, tu delegado puede llamarte.`,
+      href: "/portal/convocatorias",
+      clave: `noselec:${convocatoria.id}`,
+    });
   } catch (err) {
     console.error("[convocatorias.notificarDesignacion]", err);
+  }
+}
+
+/** El delegado que envió la propuesta se entera de la respuesta y del motivo. */
+export async function notificarPropuestaRevisada(propuesta: ApprovalProposal, revisorId: string): Promise<void> {
+  try {
+    const destinatarios = propuesta.submittedById
+      ? [propuesta.submittedById]
+      : await delegadosDeZona(propuesta.zona);
+    const aprobada = propuesta.status === "aprobado";
+    const motivo = propuesta.comment?.trim();
+    await avisar(destinatarios.filter((id) => id !== revisorId), {
+      tipo: "propuesta-revisada",
+      titulo: `Tarima ${aprobada ? "aprobada" : "rechazada"}: ${propuesta.competitionName}`.slice(0, 200),
+      cuerpo: (motivo || (aprobada ? "Los jueces ya han recibido su designación." : "Revísala y vuelve a enviarla.")).slice(0, 1000),
+      href: `/competitions/${propuesta.competitionId}`,
+      clave: `propuesta:${propuesta.id}:${propuesta.reviewedAt ?? propuesta.status}`,
+    });
+  } catch (err) {
+    console.error("[convocatorias.notificarPropuestaRevisada]", err);
   }
 }
 

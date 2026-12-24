@@ -58,6 +58,8 @@ export function RefereePortalAccess({
       if (result.outcome === "codigo" && result.code) {
         setIssued(result);
         router.refresh();
+      } else if (result.outcome === "cuenta-de-gestion") {
+        router.refresh();
       } else {
         setError(JUDGE_CODE_OUTCOME_LABEL[result.outcome]);
       }
@@ -71,7 +73,10 @@ export function RefereePortalAccess({
   const revoke = async () => {
     const ok = await confirmar({
       titulo: "¿Retirar el acceso al portal?",
-      detalle: "El juez dejará de poder entrar al momento y su código pendiente, si lo tiene, deja de valer.",
+      detalle:
+        status === "cuenta-de-gestion"
+          ? "Dejará de ver el portal del juez. Su cuenta de gestión sigue igual."
+          : "El juez dejará de poder entrar al momento y su código pendiente, si lo tiene, deja de valer.",
       accion: "Retirar acceso",
       peligro: true,
     });
@@ -97,7 +102,9 @@ export function RefereePortalAccess({
         ? "Añade su e-mail a la ficha para poder darle acceso"
         : status === "con-acceso"
           ? "Entra con su e-mail y su contraseña"
-          : null;
+          : status === "cuenta-de-gestion"
+            ? "Entra con su cuenta de gestión, desde el menú de su nombre"
+            : null;
 
   return (
     <Card className="space-y-3 px-5 py-4">
@@ -110,16 +117,18 @@ export function RefereePortalAccess({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {(status === "con-acceso" || status === "codigo-pendiente") && (
+          {(status === "con-acceso" || status === "codigo-pendiente" || status === "cuenta-de-gestion") && (
             <Button variant="ghost" size="sm" onClick={() => void revoke()} disabled={busy !== null}>
               {busy === "revoke" && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
               Retirar acceso
             </Button>
           )}
-          <Button variant="outline" size="sm" onClick={() => void issue()} disabled={busy !== null || !hasEmail}>
-            {busy === "code" && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
-            {status === "sin-acceso" ? "Dar acceso" : status === "revocado" ? "Devolver acceso" : "Código nuevo"}
-          </Button>
+          {status !== "cuenta-de-gestion" && (
+            <Button variant="outline" size="sm" onClick={() => void issue()} disabled={busy !== null || !hasEmail}>
+              {busy === "code" && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+              {status === "sin-acceso" ? "Dar acceso" : status === "revocado" ? "Devolver acceso" : "Código nuevo"}
+            </Button>
+          )}
         </div>
       </div>
       {issued?.code && issued.expiresAt && (

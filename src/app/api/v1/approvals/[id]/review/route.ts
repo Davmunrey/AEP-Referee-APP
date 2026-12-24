@@ -4,7 +4,7 @@ import { ApprovalReviewError } from "@/lib/competitions/service-types";
 import { jsonError, jsonOk, jsonRouteError, readOrError } from "@/lib/api/route-utils";
 import { afterResponse } from "@/lib/after-response";
 import { dataService } from "@/server/services";
-import { aprobacionAnterior, notificarDesignacion } from "@/server/convocatorias";
+import { aprobacionAnterior, notificarDesignacion, notificarPropuestaRevisada } from "@/server/convocatorias";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -74,5 +74,7 @@ export async function POST(request: Request, context: RouteContext) {
     const anterior = aprobacionAnterior(bandeja, existing.competitionId, id);
     afterResponse(() => notificarDesignacion(existing.competitionId, id, anterior));
   }
+  const revisada = result;
+  afterResponse(() => notificarPropuestaRevisada(revisada, user.id));
   return jsonOk(result);
 }

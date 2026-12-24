@@ -11,6 +11,8 @@ const PUBLIC_PATHS = [
   "/login",
   "/docs",
   "/api/v1/auth",
+  // El cron de Vercel llega sin sesión (ver la ruta).
+  "/api/v1/cron",
 ];
 
 function isPublic(pathname: string): boolean {

@@ -222,6 +222,17 @@ export async function closeAllSessions(userId: string): Promise<boolean> {
 
 // ── Cuenta ─────────────────────────────────────────────────────────────────
 
+/** Suelta la ficha de una cuenta de gestión, que sigue igual. */
+async function desenlazar(userId: string): Promise<boolean> {
+  const { data, error } = await createAdminClient()
+    .from("referees")
+    .update({ user_id: null })
+    .eq("user_id", userId)
+    .select("id");
+  if (error) throw new Error(`referees: ${error.message}`);
+  return (data ?? []).length > 0;
+}
+
 /**
  * La cuenta de acceso entra con el e-mail del CENSO. Si el delegado lo cambia
  * en la ficha, la cuenta se queda con el viejo: quien conociera la contraseña
@@ -230,8 +241,21 @@ export async function closeAllSessions(userId: string): Promise<boolean> {
 export async function syncJudgeLoginEmail(referee: Pick<Referee, "userId" | "email">): Promise<void> {
   if (!isSupabaseConfigured() || !referee.userId) return;
   const email = referee.email?.trim().toLowerCase();
-  if (!email || !EMAIL_RE.test(email)) return;
   const admin = createAdminClient();
+  const { data: perfil, error: perfilError } = await admin
+    .from("profiles")
+    .select("role, email")
+    .eq("id", referee.userId)
+    .maybeSingle();
+  if (perfilError) throw new Error(`profiles: ${perfilError.message}`);
+  if (!perfil) return;
+  // Una cuenta de gestión no se toca: es de esa persona. Lo que la unía a la
+  // ficha era el e-mail; si ya no coincide, deja de abrir este portal.
+  if (perfil.role !== "juez") {
+    if (String(perfil.email ?? "").toLowerCase() !== email) await desenlazar(referee.userId);
+    return;
+  }
+  if (!email || !EMAIL_RE.test(email)) return;
   const { data, error } = await admin.auth.admin.getUserById(referee.userId);
   if (error || !data.user) throw new Error(`auth.getUserById: ${error?.message ?? "sin usuario"}`);
   if ((data.user.email ?? "").toLowerCase() === email) return;
@@ -278,19 +302,34 @@ async function supabaseEnsure(referee: Referee): Promise<EnsureResult> {
       }
       return { outcome: "ok" };
     }
-    // Enlace a un perfil que ya no existe o que no es de juez: se trata como
-    // si no tuviera cuenta, pero sin pisar el enlace a ciegas (ver abajo).
+    if (profile) return { outcome: profile.activo ? "cuenta-de-gestion" : "gestion-desactivada" };
+    // Enlace a un perfil que ya no existe: se trata como si no tuviera cuenta,
+    // pero sin pisar el enlace a ciegas (ver abajo).
   }
 
   // El e-mail de la ficha ya es de otra cuenta: casi siempre un delegado que
-  // también es juez. No se le cambia el rol a esa cuenta por la puerta de atrás.
+  // también es juez. Se enlaza su ficha a la cuenta que ya tiene, sin cambiarle
+  // el rol ni la contraseña: entra al portal con ella.
   const { data: taken, error: takenErr } = await admin
     .from("profiles")
-    .select("id")
+    .select("id, role, activo")
     .ilike("email", email.replace(/[%_\\]/g, "\\$&"))
     .limit(1);
   if (takenErr) throw new Error(`profiles: ${takenErr.message}`);
-  if ((taken ?? []).length > 0) return { outcome: "email-en-uso" };
+  const otra = (taken ?? [])[0];
+  if (otra) {
+    if (otra.role === "juez" || referee.userId) return { outcome: "email-en-uso" };
+    if (!otra.activo) return { outcome: "gestion-desactivada" };
+    const { data: enlazada, error: enlaceError } = await admin
+      .from("referees")
+      .update({ user_id: otra.id })
+      .eq("id", referee.id)
+      .is("user_id", null)
+      .select("id");
+    // 23505: esa cuenta ya es la de otra ficha.
+    if (enlaceError && enlaceError.code !== "23505") throw new Error(`referees: ${enlaceError.message}`);
+    return { outcome: (enlazada ?? []).length > 0 ? "cuenta-de-gestion" : "email-en-uso" };
+  }
 
   const { data: created, error: createErr } = await admin.auth.admin.createUser({
     email,
@@ -382,7 +421,9 @@ export async function revokeJudgeAccess(referee: Referee): Promise<boolean> {
     .eq("role", "juez")
     .select("id");
   if (error) throw new Error(`profiles: ${error.message}`);
-  return (data ?? []).length > 0;
+  if ((data ?? []).length > 0) return true;
+  // Cuenta de gestión enlazada: pierde el portal, no su acceso al panel.
+  return desenlazar(referee.userId);
 }
 
 /**
@@ -399,6 +440,7 @@ export async function getJudgeAccessStatuses(
   if (linked.length === 0) return { statuses, codeExpiry };
 
   const active = new Map<string, boolean>();
+  const deGestion = new Set<string>();
   let codes: Map<string, StoredCode>;
   if (!isSupabaseConfigured()) {
     for (const r of linked) active.set(r.userId!, memoryActive.get(r.userId!) !== false);
@@ -423,7 +465,10 @@ export async function getJudgeAccessStatuses(
       readCodes(linked.map((r) => r.id)),
     ]);
     for (const rows of profileChunks) {
-      for (const p of rows) if (p.role === "juez") active.set(String(p.id), Boolean(p.activo));
+      for (const p of rows) {
+        active.set(String(p.id), Boolean(p.activo));
+        if (p.role !== "juez") deGestion.add(String(p.id));
+      }
     }
     codes = storedCodes;
   }
@@ -432,6 +477,10 @@ export async function getJudgeAccessStatuses(
     if (a === undefined) continue;
     if (!a) {
       statuses[r.id] = "revocado";
+      continue;
+    }
+    if (deGestion.has(r.userId!)) {
+      statuses[r.id] = "cuenta-de-gestion";
       continue;
     }
     const code = codes.get(r.id);
@@ -561,7 +610,9 @@ export async function requestJudgeAccess(email: string): Promise<void> {
       cuerpo:
         status === "con-acceso"
           ? "Ya tiene cuenta: seguramente ha olvidado su contraseña. Dale un código nuevo desde su ficha."
-          : "Dale un código desde su ficha y pásaselo por WhatsApp o en mano.",
+          : status === "cuenta-de-gestion"
+            ? "Ya entra con su cuenta de gestión. Si ha olvidado la contraseña, un administrador se la cambia en Usuarios."
+            : "Dale un código desde su ficha y pásaselo por WhatsApp o en mano.",
       href: `/referees/${referee.id}`,
       // Una por juez y día: repetir la petición no llena la campana.
       clave: `acceso-solicitado:${referee.id}:${dia}`,

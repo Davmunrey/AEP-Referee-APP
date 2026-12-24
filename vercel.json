@@ -3,6 +3,12 @@
   "regions": [
     "lhr1"
   ],
+  "crons": [
+    {
+      "path": "/api/v1/cron/revision",
+      "schedule": "0 8 * * *"
+    }
+  ],
   "git": {
     "deploymentEnabled": {
       "claude/workflows-audit-refinement-xeekpg": false

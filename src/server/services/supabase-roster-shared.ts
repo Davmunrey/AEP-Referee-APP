@@ -8,8 +8,7 @@ import type {
   RosterSession,
   SlotFlags,
 } from "@/lib/types";
-import { ApprovalReviewError } from "@/lib/competitions/service-types";
-import { db, parseSlotKey } from "./supabase-helpers";
+import { parseSlotKey } from "./supabase-helpers";
 
 /** Entrada de una asignación dentro de un lote de importación. */
 export interface RosterBatchAssignment {
@@ -58,30 +57,3 @@ export function validateAssignWithData(
   return validateAssignment(referee, parsed.roleKey as RoleKey, comp.tipo);
 }
 
-/**
- * Marca el resultado de la revisión en el campeonato.
- *
- * El error de este UPDATE se descartaba: la propuesta quedaba aprobada y el
- * acta guardada, pero el campeonato seguía en «Propuesta enviada» e
- * «Incompleto» sin que nadie se enterara — y reintentar la revisión ya no
- * sirve, porque la propuesta ha dejado de estar pendiente. Un reintento cubre
- * el fallo pasajero; si tampoco sale, se dice exactamente qué quedó a medias.
- */
-export async function markCompetitionReviewed(
-  competitionId: string,
-  patch: Record<string, unknown>,
-): Promise<void> {
-  const supabase = db();
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const { error } = await supabase.from("competitions").update(patch).eq("id", competitionId);
-    if (!error) return;
-    if (attempt === 1) {
-      // El detalle de Postgres se queda en el log del servidor: al revisor se
-      // le dice qué quedó a medias, no el nombre de la tabla que falló.
-      console.error("[roster.markCompetitionReviewed]", competitionId, error.message);
-      throw new ApprovalReviewError(
-        "La revisión se guardó y el acta también, pero el campeonato no llegó a marcarse. Su estado en el listado no refleja la revisión; avisa antes de volver a tocarlo.",
-      );
-    }
-  }
-}

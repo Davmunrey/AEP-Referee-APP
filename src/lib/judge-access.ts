@@ -13,13 +13,19 @@ export type JudgeAccessStatus =
   /** Tiene un código sin usar: aún no ha creado su contraseña. */
   | "codigo-pendiente"
   | "con-acceso"
+  /** Es también personal de gestión: entra al portal con esa misma cuenta. */
+  | "cuenta-de-gestion"
   | "revocado";
 
 export type JudgeCodeOutcome =
   /** Código generado (y cuenta creada o reactivada si hacía falta). */
   | "codigo"
+  /** Su e-mail es el de una cuenta de gestión: se enlaza, sin código. */
+  | "cuenta-de-gestion"
+  /** Su e-mail es el de una cuenta de gestión que un administrador desactivó. */
+  | "gestion-desactivada"
   | "sin-email"
-  /** El e-mail de la ficha ya es de otra cuenta (p. ej. la de un delegado). */
+  /** El e-mail de la ficha ya es de otro juez. */
   | "email-en-uso"
   | "no-encontrado"
   | "error";
@@ -45,11 +51,14 @@ export const JUDGE_ACCESS_LABEL: Record<JudgeAccessStatus, string> = {
   "sin-acceso": "Sin acceso",
   "codigo-pendiente": "Código sin usar",
   "con-acceso": "Con acceso",
+  "cuenta-de-gestion": "Con acceso",
   revocado: "Acceso retirado",
 };
 
 export const JUDGE_CODE_OUTCOME_LABEL: Record<JudgeCodeOutcome, string> = {
   codigo: "Código generado",
+  "cuenta-de-gestion": "Entra con su cuenta de gestión",
+  "gestion-desactivada": "Su cuenta de gestión está desactivada: un administrador puede reactivarla, o pon otro e-mail en la ficha",
   "sin-email": "Sin e-mail en la ficha",
   "email-en-uso": "El e-mail ya es de otra cuenta",
   "no-encontrado": "No encontrado",
@@ -58,7 +67,7 @@ export const JUDGE_CODE_OUTCOME_LABEL: Record<JudgeCodeOutcome, string> = {
 
 /** Los resultados que piden que alguien haga algo. */
 export function isCodeProblem(outcome: JudgeCodeOutcome): boolean {
-  return outcome !== "codigo";
+  return outcome !== "codigo" && outcome !== "cuenta-de-gestion";
 }
 
 /**
