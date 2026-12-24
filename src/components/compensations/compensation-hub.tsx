@@ -29,7 +29,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { api } from "@/lib/api/client";
 import { formatReceiptAmountEur } from "@/lib/judge-compensation/receipt-document";
 import type { CompensationHubSummary } from "@/lib/judge-compensation/hub-types";
-import { formatDateRange } from "@/lib/utils";
+import { cn, formatDateRange } from "@/lib/utils";
 import { contar } from "@/lib/plural";
 import { useServerState } from "@/hooks/use-prop-change";
 
@@ -81,6 +81,8 @@ function ItemAmount({ item }: { item: HubItem }) {
   return <>—</>;
 }
 
+const seasonHref = (year: number) => `/compensation?year=${year}`;
+
 interface CompensationHubProps {
   initialHub: CompensationHubSummary;
 }
@@ -94,13 +96,14 @@ export function CompensationHub({ initialHub }: CompensationHubProps) {
     startTransition(async () => {
       try {
         setError(null);
-        setHub(await api.getCompensationHub());
+        setHub(await api.getCompensationHub(initialHub.season));
       } catch (err) {
         setError(err instanceof Error ? err.message : "Error al cargar el panel");
       }
     });
-  }, [setHub]);
+  }, [setHub, initialHub.season]);
 
+  const otherOpen = hub.seasons.filter((s) => s.year !== hub.season && s.openCompetitions > 0);
   const { items, totalPendingKm, readyCount, confirmedTotal, provisionalTotal } = hub;
   // Lo confirmado es lo exportable; el resto está devengado pero espera km.
   const pendingAmount = Math.round((provisionalTotal - confirmedTotal) * 100) / 100;
@@ -109,9 +112,30 @@ export function CompensationHub({ initialHub }: CompensationHubProps) {
     <PageShell>
       <PageHeader
         title="Compensación de jueces"
-        description="Acceso directo a facturación y recibos por campeonato, sin ir tarima a tarima."
+        description={`Facturación y recibos por campeonato · temporada ${hub.season}${
+          hub.season === hub.currentSeason && hub.includesUpcoming ? " y lo ya programado después" : ""
+        }.`}
       >
         <div className="flex flex-wrap items-center gap-2">
+          {hub.seasons.length > 1 && (
+            <nav className="flex flex-wrap items-center gap-1" aria-label="Temporada">
+              {hub.seasons.map(({ year }) => (
+                <Link
+                  key={year}
+                  href={seasonHref(year)}
+                  aria-current={year === hub.season ? "page" : undefined}
+                  className={cn(
+                    "inline-flex h-9 items-center rounded-md border px-3 text-xs font-medium tabular-nums transition-colors focus-ring sm:h-8",
+                    year === hub.season
+                      ? "border-primary/40 bg-primary/10 text-brand"
+                      : "border-border text-subtle-muted hover:bg-surface-hover",
+                  )}
+                >
+                  {year}
+                </Link>
+              ))}
+            </nav>
+          )}
           <Button type="button" size="sm" variant="outline" onClick={refresh} disabled={pending}>
             {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
             <span className="ml-1.5">Actualizar</span>
@@ -128,6 +152,22 @@ export function CompensationHub({ initialHub }: CompensationHubProps) {
       {error && (
         <p role="alert" className="rounded-lg border border-destructive-border bg-destructive-muted px-3 py-2 text-sm text-destructive">
           {error}
+        </p>
+      )}
+
+      {otherOpen.length > 0 && (
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground-secondary">
+          <AlertCircle className="h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
+          <span>Campeonatos con liquidaciones sin cerrar en otras temporadas:</span>
+          {otherOpen.map(({ year, openCompetitions }) => (
+            <Link
+              key={year}
+              href={seasonHref(year)}
+              className="rounded-sm font-medium text-foreground underline underline-offset-2 hover:text-brand focus-ring"
+            >
+              {year} ({openCompetitions})
+            </Link>
+          ))}
         </p>
       )}
 
@@ -152,8 +192,8 @@ export function CompensationHub({ initialHub }: CompensationHubProps) {
       {items.length === 0 ? (
         <EmptyState
           icon={Banknote}
-          title="Sin compensaciones pendientes"
-          description="No hay campeonatos con jueces asignados en tarima. Cuando haya asignaciones, aparecerán aquí."
+          title={`Sin compensaciones en ${hub.season}`}
+          description="No hay campeonatos de esta temporada con jueces asignados en tarima. Cuando haya asignaciones, aparecerán aquí."
         >
           <Button asChild size="sm">
             <Link href="/competitions">Ir a campeonatos</Link>

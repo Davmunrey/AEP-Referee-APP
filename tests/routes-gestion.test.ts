@@ -275,7 +275,7 @@ describe("compensación", () => {
   it("solo super admin y financiero", async () => {
     for (const u of [usuarios.nacional, usuarios.zona, usuarios.lectura]) {
       como(u);
-      expect((await hub()).status).toBe(403);
+      expect((await hub(peticion(undefined, "GET"))).status).toBe(403);
       expect((await distances(peticion(), c1)).status).toBe(403);
       expect((await recalculate(peticion(), c1)).status).toBe(403);
       expect((await exportReceipt(peticion({ iban: "ES9121000418450200051332" }), ctx({ id: "c1", refereeId: "j1" }))).status).toBe(403);

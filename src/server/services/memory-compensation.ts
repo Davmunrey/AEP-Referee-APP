@@ -4,6 +4,14 @@ import { applyCompensationClaimPatch, touchesPaidAmount } from "@/lib/judge-comp
 import { CompensationClaimPaidError } from "@/lib/competitions/service-types";
 import type { CompensationHubSummary } from "@/lib/judge-compensation/hub-types";
 import { buildHubSummary } from "@/lib/judge-compensation/hub";
+import {
+  buildHubSeasons,
+  hubSeasonRange,
+  OPEN_CLAIM_STATUSES,
+  resolveHubSeason,
+  type HubSeasonRow,
+} from "@/lib/judge-compensation/hub-season";
+import { inSeasonRange } from "@/lib/season";
 import type {
   CompensationClaim,
   CompensationClaimStatus,
@@ -206,12 +214,29 @@ export const memoryCompensationService = {
     return summary.claims.find((c) => c.refereeId === refereeId);
   },
 
-  getHub: async (user?: import("@/lib/types").SessionUser): Promise<CompensationHubSummary> => {
-    const list = await competitions.getCompetitions(user);
+  getHub: async (
+    user?: import("@/lib/types").SessionUser,
+    requestedSeason?: number,
+  ): Promise<CompensationHubSummary> => {
+    const season = resolveHubSeason(requestedSeason);
+    const range = hubSeasonRange(season);
+    const all = await competitions.getCompetitions(user);
+    const list = all.filter((c) => inSeasonRange(c.fecha, range));
     const summaries = new Map<string, CompetitionCompensationSummary>();
     for (const comp of list) {
       summaries.set(comp.id, await buildSummary(comp.id));
     }
-    return buildHubSummary(list, summaries);
+    const rows: HubSeasonRow[] = [];
+    for (const comp of all) {
+      const roster = await competitions.getRoster(comp.id);
+      const claims = [...store.values()].filter((c) => c.competitionId === comp.id);
+      rows.push({
+        fecha: comp.fecha,
+        hasJudges: Object.values(roster?.assignments ?? {}).some(Boolean),
+        hasClaims: claims.length > 0,
+        hasOpenClaims: claims.some((c) => OPEN_CLAIM_STATUSES.includes(c.status)),
+      });
+    }
+    return buildHubSummary(list, summaries, buildHubSeasons(rows, season));
   },
 };

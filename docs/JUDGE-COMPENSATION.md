@@ -103,7 +103,7 @@ Export PDF + IBAN introducido al vuelo
 
 | Método | Ruta | Permiso |
 |---|---|---|
-| `GET` | `/compensation/hub` | `canManageCompensation` — panel central |
+| `GET` | `/compensation/hub` | `canManageCompensation` — panel central de una temporada (`?year=`) |
 | `GET` | `/competitions/:id/compensation` | `canManageCompensation` |
 | `POST` | `/competitions/:id/compensation/recalculate` | `canManageCompensation` — en paralelo acotado (6), salta las pagadas |
 | `POST` | `/competitions/:id/compensation/:refereeId/distance` | `canManageCompensation` — km con OSRM para un juez |
@@ -113,7 +113,7 @@ Export PDF + IBAN introducido al vuelo
 
 ## UI
 
-- **Panel central** `/compensation` — lista todos los campeonatos con jueces, km pendientes y enlace directo.
+- **Panel central** `/compensation` — lista los campeonatos con jueces de la temporada elegida, km pendientes y enlace directo. Por defecto, la actual y lo ya programado para después. Un aviso cuenta los campeonatos de otras temporadas sin cerrar: con alguna liquidación en borrador, enviada o aprobada, o con jueces y ninguna guardada.
 - Página `/competitions/[id]/compensation` (solo responsable financiero / super_admin).
 - **Mont.** para montaje del sistema (Liftingcast / OpenLifter / Goodlift), con importe manual. Distinto de la posición ordenador en tarima.
 - Desglose por **Sx** con la **posición real** (Juez Central, Pesaje, Lateral…); columna funciones tipo `S1(Cent+Pz) · S2`.
