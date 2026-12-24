@@ -66,8 +66,6 @@ Valida tablas críticas, allowlist usuarios activos y bloqueo anon.
 
 ## Backlog menor (no bloquea producción)
 
-- E2E completo importar horario → cuadrante → export.
-- E2E smoke compensación (`/compensation`).
 - Sustitución librería `xlsx`.
 - Restore real en staging.
 

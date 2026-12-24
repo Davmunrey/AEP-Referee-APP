@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { sinDesbordamiento, vigilarErrores } from "./helpers";
+import { aceptarSiPregunta, sinDesbordamiento, vigilarErrores } from "./helpers";
 
 // Panel de gestión en el modo de capturas (sesión de super admin, datos de
 // demostración en memoria). Cada pantalla principal carga sin errores de
@@ -24,15 +24,6 @@ for (const [ruta, titulo] of pantallas) {
     await sinDesbordamiento(page);
     expect(errores).toEqual([]);
   });
-}
-
-/** Si la aplicación pide confirmar (juez repetido en la sesión, aviso…), acepta. */
-async function aceptarSiPregunta(page: import("@playwright/test").Page) {
-  const pregunta = page.getByRole("alertdialog");
-  if (await pregunta.waitFor({ timeout: 2_000 }).then(() => true, () => false)) {
-    await pregunta.getByRole("button").last().click();
-    await expect(pregunta).toBeHidden();
-  }
 }
 
 test("asignar un juez a un hueco y liberarlo", async ({ page }) => {
