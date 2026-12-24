@@ -2,7 +2,7 @@ import { DesignationCard } from "@/components/portal/designation-card";
 import { loadPortal } from "@/lib/portal-page";
 import { formatDateRange } from "@/lib/utils";
 
-export const metadata = { title: "Mis sesiones · Portal del juez" };
+export const metadata = { title: "Mis sesiones" };
 
 export default async function PortalSessionsPage() {
   const { data } = await loadPortal();

@@ -167,7 +167,7 @@ describe("clearSlot: una sola foto del hueco", () => {
     const result = await rosterService.clearSlot("c1", "S1_central_0", "Ana", "j1");
     expect(result).toEqual({ S1_central_1: "j2" });
     expect(tables.roster_assignments!.map((r) => r.slot_key)).toEqual(["S1_central_1"]);
-    expect(history()).toEqual(["Liberó slot"]);
+    expect(history()).toEqual(["Liberó un hueco"]);
     expect(competitionUpdates()).toEqual([
       { confirmados: 1, requeridos: 2, estado: expect.any(String) },
     ]);
@@ -218,7 +218,7 @@ describe("clearSlot: una sola foto del hueco", () => {
     const result = await rosterService.clearSlot("c1", "S1_central_0", "Ana", null);
     expect(result).toEqual({ S1_central_1: "j2" });
     expect(writes()).not.toContain("roster_assignments.delete");
-    expect(history()).toEqual(["Liberó slot"]);
+    expect(history()).toEqual(["Liberó un hueco"]);
   });
 });
 

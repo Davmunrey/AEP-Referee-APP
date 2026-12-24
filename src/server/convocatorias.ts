@@ -141,12 +141,15 @@ export async function abrirAOtrasZonas(
     throw new UserFacingServiceError("La convocatoria ya está cerrada: reábrela antes de sumar zonas.", 409);
   }
   const propia = resolveZoneCode(competition.zona) ?? "";
-  const yaEstan = new Set(convocatoria.zonas.map((z) => z.zona));
+  // Una zona que dijo que no se puede volver a pedir: sus circunstancias
+  // cambian, y sin esto un rechazo por error no tenía vuelta atrás.
+  const yaEstan = new Set(convocatoria.zonas.filter((z) => z.estado !== "rechazada").map((z) => z.zona));
   const nuevas = zonasNuevas(actor, propia, zonas, "delegado").filter((z) => !yaEstan.has(z.zona));
   if (nuevas.length === 0) throw new UserFacingServiceError("Esas zonas ya están en la convocatoria.", 400);
   await dataService.addConvocatoriaZonas(convocatoria.id, nuevas);
   const updated = (await dataService.getConvocatoria(convocatoria.id))!;
-  await avisarZonas(updated, competition, nuevas);
+  const repetidas = new Set(convocatoria.zonas.filter((z) => z.estado === "rechazada").map((z) => z.zona));
+  await avisarZonas(updated, competition, nuevas, repetidas);
   return updated;
 }
 
@@ -468,7 +471,13 @@ async function avisar(userIds: string[], n: Omit<NuevaNotificacion, "userId">): 
 }
 
 /** Avisa a los jueces de las zonas aceptadas y a los delegados de las pendientes. */
-async function avisarZonas(convocatoria: Convocatoria, competition: Competition, zonas: ConvocatoriaZona[]) {
+async function avisarZonas(
+  convocatoria: Convocatoria,
+  competition: Competition,
+  zonas: ConvocatoriaZona[],
+  /** Zonas que ya la rechazaron: su aviso anterior no puede tapar al nuevo. */
+  repetidas: ReadonlySet<string> = new Set(),
+) {
   try {
     for (const z of zonas) {
       if (z.estado === "aceptada") {
@@ -490,7 +499,7 @@ async function avisarZonas(convocatoria: Convocatoria, competition: Competition,
               ? `Faltan inscritos y la convocatoria pide ayuda a las demás zonas. Acepta para que tus jueces la vean.`
               : `${competition.zona ? zoneUiName(competition.zona) : "Otra zona"} quiere abrir su convocatoria a tus jueces. Acepta para que la vean.`,
           href: "/",
-          clave: `conv:${convocatoria.id}:zona:${z.zona}`,
+          clave: `conv:${convocatoria.id}:zona:${z.zona}${repetidas.has(z.zona) ? `:${Date.now()}` : ""}`,
         });
       }
     }

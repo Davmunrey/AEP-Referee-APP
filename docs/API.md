@@ -178,7 +178,7 @@ Los avisos los genera el servidor: convocatoria nueva para tu zona, una zona que
 
 | Método | Ruta | Permiso |
 |---|---|---|
-| `GET` | `/geocode/search?q=…` | sesión — autocomplete Photon (España, ≥3 caracteres) |
+| `GET` | `/geocode/search?q=…` | sesión — autocomplete Photon (España, ≥3 caracteres; 120 por minuto y cuenta) |
 
 Al guardar ficha juez o sede sin coordenadas, el servidor geocodifica con Nominatim (`geocodeAddress`).
 

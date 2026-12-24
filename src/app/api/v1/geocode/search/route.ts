@@ -1,3 +1,4 @@
+import { allowAction } from "@/lib/api/action-rate-limit";
 import { isSessionUser, requireApiUser } from "@/lib/api/auth";
 import { jsonError, jsonOk } from "@/lib/api/route-utils";
 import { searchPhotonAddresses } from "@/lib/geocoding/photon-search";
@@ -12,6 +13,12 @@ export async function GET(request: Request) {
   }
   if (q.length > 200) {
     return jsonError("Consulta demasiado larga", 400);
+  }
+
+  // El buscador es un servicio público compartido: una pestaña en bucle no
+  // puede gastar el cupo de todos.
+  if (!allowAction(`geocode:${user.id}`, 120, 60_000)) {
+    return jsonError("Demasiadas búsquedas seguidas. Espera un momento.", 429);
   }
 
   try {

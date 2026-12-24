@@ -51,7 +51,7 @@ export function validateAssignWithData(
 ): AssignValidation {
   if (!comp || !referee) return { ok: false, error: "Datos no válidos" };
   const parsed = parseSlotKey(slotKey);
-  if (!parsed) return { ok: false, error: "Slot inválido" };
+  if (!parsed) return { ok: false, error: "Hueco no válido" };
   if (!isSlotKeyInTemplate(template, slotKey)) {
     return { ok: false, error: "El hueco no existe en la plantilla del campeonato" };
   }

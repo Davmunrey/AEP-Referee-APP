@@ -7,7 +7,7 @@ import { DocsChangelog } from "@/components/docs/docs-changelog";
 import { REFEREE_LEVEL_ORDER } from "@/lib/referee-levels";
 
 export const metadata: Metadata = {
-  title: "Documentación y privacidad · AEP Tarima",
+  title: "Documentación y privacidad",
   description:
     "Guía de uso, funciones, roles, política de privacidad y protección de datos de AEP Tarima, la plataforma de gestión de jueces de la Asociación Española de Powerlifting.",
 };

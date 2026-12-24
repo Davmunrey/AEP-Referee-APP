@@ -327,7 +327,7 @@ export async function setSlotFlags(
   const assignments = store.assignments.get(competitionId) ?? {};
   const refereeId = assignments[slotKey];
   if (!refereeId) {
-    return { error: "Asigna un juez antes de marcar flags" };
+    return { error: "Asigna un juez antes de marcar el hueco" };
   }
   const all = { ...(store.slotFlags.get(competitionId) ?? {}) };
   const merged: SlotFlags = {
@@ -377,7 +377,7 @@ export async function validateAssign(
   const referee = await getReferee(refereeId);
   if (!comp || !referee) return { ok: false, error: "Datos no válidos" };
   const parsed = parseSlotKey(slotKey);
-  if (!parsed) return { ok: false, error: "Slot inválido" };
+  if (!parsed) return { ok: false, error: "Hueco no válido" };
   const template = getCompetitionTemplate(competitionId);
   if (!isSlotKeyInTemplate(template, slotKey)) {
     return { ok: false, error: "El hueco no existe en la plantilla del campeonato" };
@@ -563,7 +563,7 @@ export async function clearSlot(
     competitionId,
     at: new Date().toISOString(),
     actor,
-    action: "Liberó slot",
+    action: "Liberó un hueco",
     detail: slotKey,
   });
   return { ...assignments };
@@ -634,7 +634,7 @@ export async function submitRoster(
   pushActivity({
     tipo: "propuesta",
     actor,
-    accion: "envió propuesta de roster para",
+    accion: "envió la propuesta de tarima de",
     evento: comp.nombre,
     hace: "ahora",
   });
@@ -723,7 +723,7 @@ export async function reviewApproval(
   pushActivity({
     tipo: approve ? "aprobacion" : "rechazo",
     actor: reviewer,
-    accion: approve ? "aprobó roster para" : "rechazó propuesta para",
+    accion: approve ? "aprobó la tarima de" : "rechazó la propuesta de",
     evento: proposal.competitionName,
     hace: "ahora",
   });

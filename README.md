@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://aep-tarima.vercel.app/"><img alt="Producción" src="https://img.shields.io/badge/entrar-aep--tarima.vercel.app-4f46e5?style=for-the-badge&logo=vercel&logoColor=white&labelColor=0d1117" /></a>
   <img alt="Versión" src="https://img.shields.io/badge/versión-v2.15-22c55e?style=for-the-badge&labelColor=0d1117" />
-  <img alt="Tests" src="https://img.shields.io/badge/tests-1233%20passing-16a34a?style=for-the-badge&logo=vitest&logoColor=white&labelColor=0d1117" />
+  <img alt="Tests" src="https://img.shields.io/badge/tests-1700%2B%20passing-16a34a?style=for-the-badge&logo=vitest&logoColor=white&labelColor=0d1117" />
 </p>
 
 <p align="center">
@@ -120,12 +120,12 @@ Navegador
 | Capa | Tecnología |
 |---|---|
 | **Hosting** | Vercel (deploy automático desde `main`) |
-| **Base de datos** | Supabase Postgres — migraciones `001`–`039`, aplicadas solas al llegar a `main` |
+| **Base de datos** | Supabase Postgres — migraciones `001`–`048`, aplicadas solas al llegar a `main` |
 | **Auth** | Supabase email/contraseña — sin registro público |
 | **UI** | Tailwind CSS, Radix UI, Lucide |
 | **Geocoding** | Photon + Nominatim/OSRM — todo en servidor |
 | **Realtime** | Supabase Realtime en `app_sync_state` |
-| **Tests** | Vitest — 1233 tests, 200 archivos · Playwright (smoke) · reproducción de migraciones en CI |
+| **Tests** | Vitest — más de 1700 tests, 240 archivos · Playwright (smoke) · reproducción de migraciones en CI |
 | **Observabilidad** | Registros de Vercel (errores de servidor con su referencia); sin servicios de terceros de analítica ni de errores |
 
 ---
@@ -149,8 +149,11 @@ Migraciones recientes:
 | `037` | **Seguridad RLS** — últimas políticas permisivas (`activity_log`, `roster_history`…) |
 | `038` | Alta de cuentas sin la bandera `invited` controlada por el usuario |
 | `039` | **Índices** en claves ajenas que no tenían ninguno |
+| `040`–`046` | **Portal del juez** — cuentas, convocatorias, avisos, códigos de acceso y límites de intentos |
+| `047` | El historial de un juez no se borra con su ficha |
+| `048` | Al terminar una sanción, el juez vuelve al estado que tenía |
 
-Estado en producción: migraciones hasta `039` aplicadas en el proyecto Supabase `foaemadggmpbcrhtpems` (eu-west-2). Desde la `034` las aplica el workflow «Migraciones Supabase» en cada push a `main` ([docs/DEPLOY.md](./docs/DEPLOY.md)).
+Estado en producción: migraciones hasta `048` aplicadas en el proyecto Supabase `foaemadggmpbcrhtpems` (eu-west-2). Desde la `034` las aplica el workflow «Migraciones Supabase» en cada push a `main` ([docs/DEPLOY.md](./docs/DEPLOY.md)).
 
 > **Modelo de seguridad:** todo el acceso a datos de la app pasa por el servidor con la clave `service_role`. El cliente del navegador (clave anónima) solo se usa para auth y para el contador de sincronización `app_sync_state`. Por eso el esquema sigue el patrón «RLS habilitado, sin políticas» = bloqueado a todo lo que no sea el servidor.
 

@@ -4,6 +4,8 @@ import { canManageCompensation, getSession, redirectSinAcceso } from "@/lib/auth
 import { parseSeasonParam } from "@/lib/season";
 import { dataService } from "@/server/services";
 
+export const metadata = { title: "Compensación" };
+
 export default async function CompensationHubPage({
   searchParams,
 }: {

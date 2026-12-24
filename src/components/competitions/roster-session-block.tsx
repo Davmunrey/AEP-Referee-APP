@@ -155,7 +155,7 @@ export const SessionTab = memo(function SessionTab({
         <span
           className={cn(
             "shrink-0 text-2xs tabular-nums",
-            done ? "text-success" : "text-subtle-muted",
+            done ? "text-success" : "text-foreground",
           )}
         >
           {filled}/{slots}
@@ -289,7 +289,7 @@ export const SessionBlock = memo(function SessionBlock({
               style={{ transform: `scaleX(${pct / 100})` }}
             />
           </div>
-          <p className="mt-1 text-right text-2xs tabular-nums text-subtle-muted">
+          <p className="mt-1 text-right text-2xs tabular-nums text-muted-foreground">
             {filled}/{slots}
           </p>
         </div>

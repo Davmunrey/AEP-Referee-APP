@@ -3,6 +3,8 @@ import { CompensationBoard } from "@/components/competitions/compensation-board"
 import { canManageCompensation, getSession, redirectSinAcceso } from "@/lib/auth/session";
 import { dataService } from "@/server/services";
 
+export const metadata = { title: "Compensación del campeonato" };
+
 interface CompensationPageProps {
   params: Promise<{ id: string }>;
 }

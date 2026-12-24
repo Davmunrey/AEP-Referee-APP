@@ -102,8 +102,8 @@ export async function getAnalytics(
   // Como el twin de Supabase: `userZone` mezclaba «sin restricción» con
   // «delegado de zona cuya zona no se reconoce», y el segundo se quedaba con
   // las propuestas de todas las zonas.
-  const approvalsForYear = store.approvals
-    .filter((a) => visibleEnZona(a.zona))
+  const approvalsVisibles = store.approvals.filter((a) => visibleEnZona(a.zona));
+  const approvalsForYear = approvalsVisibles
     .filter((a) => yearFromIso(a.submittedAt) === selectedYear);
   const reviewed = approvalsForYear.filter((a) => a.status !== "pendiente").length;
   const rejected = approvalsForYear.filter((a) => a.status === "rechazado").length;
@@ -118,7 +118,7 @@ export async function getAnalytics(
       criticalCompetitions: selectedYearAgg?.criticalCompetitions ?? 0,
       activeReferees: scopedReferees.filter((r) => r.estado === "Activo").length,
       totalReferees: scopedReferees.length,
-      pendingApprovals: approvalsForYear.filter((a) => a.status === "pendiente").length,
+      pendingApprovals: approvalsVisibles.filter((a) => a.status === "pendiente").length,
       uniqueAssignedReferees: selectedYearAgg?.refereeIds.size ?? 0,
       filledSlots: selectedYearAgg?.filledSlots ?? 0,
       openSlots: selectedYearAgg ? Math.max(0, selectedYearAgg.requiredSlots - selectedYearAgg.filledSlots) : 0,

@@ -7,7 +7,7 @@ import { loadPortalJudge } from "@/lib/portal-page";
 import { formatDateRange } from "@/lib/utils";
 import { convocatoriaParaJuez } from "@/server/convocatorias";
 
-export const metadata = { title: "Convocatoria · Portal del juez" };
+export const metadata = { title: "Convocatoria" };
 
 export default async function PortalCallPage({ params }: { params: Promise<{ id: string }> }) {
   const [judge, { id }] = await Promise.all([loadPortalJudge(), params]);

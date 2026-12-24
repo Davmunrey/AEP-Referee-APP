@@ -60,7 +60,8 @@ export const RefereeCard = memo(function RefereeCard({
     (referee.eventos >= 8 ? `Alta carga (${referee.eventos})` : null);
 
   return (
-    <li
+    <li>
+    <div
       draggable={!locked}
       title={alertText ?? undefined}
       onDragStart={(e) => {
@@ -149,6 +150,7 @@ export const RefereeCard = memo(function RefereeCard({
         )}
       </div>
       <LevelBadge level={referee.nivel} compact />
+    </div>
     </li>
   );
 });

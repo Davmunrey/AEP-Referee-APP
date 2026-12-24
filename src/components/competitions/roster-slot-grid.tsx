@@ -1,5 +1,6 @@
 "use client";
 
+import { zoneUiName } from "@/lib/aep-zones";
 import { useMemo, useState } from "react";
 import type {
   AssignmentsMap,
@@ -103,6 +104,17 @@ function SlotCell({
   // la sustitución, así que conviene verlo antes de intentarla.
   const isPaid = !!refereeId && paidRefereeIds.has(refereeId);
   const respuesta = refereeId ? respuestas[refereeId] : undefined;
+  // El botón tapa las insignias, así que su texto emergente las cuenta todas.
+  const avisos = referee
+    ? [
+        referee.nombre,
+        respuesta?.estado === "rechazada" && `No puede ir${respuesta.motivo ? `: ${respuesta.motivo}` : ""}`,
+        respuesta?.estado === "confirmada" && "Ha confirmado que va",
+        violation && `Mínimo ${violation.minLevel}`,
+        isCrossZone && `Fuera de zona (${zoneUiName(referee.zona)})`,
+        isPaid && "Liquidación pagada: no se puede sustituir ni liberar este puesto",
+      ].filter((x): x is string => !!x)
+    : [];
   const slotLabel =
     cell.role.slots > 1 ? `${cell.role.rol} ${cell.slotIndex + 1}` : cell.role.rol;
 
@@ -131,25 +143,11 @@ function SlotCell({
           const id = e.dataTransfer.getData("text/plain");
           if (id) onDrop(slotKey, id);
         }}
-        onClick={() => {
-          if (readOnly) return;
-          onSelectSlot(isSelected ? null : slotKey);
-        }}
-        role="button"
-        tabIndex={readOnly ? -1 : 0}
-        onKeyDown={(e) => {
-          if (readOnly) return;
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            onSelectSlot(isSelected ? null : slotKey);
-          }
-        }}
         className={cn(
           // El hueco es la contraparte física de la ficha: misma duración y misma
           // curva que ella, y solo propiedades que no repintan layout (la parrilla
           // entera está viva mientras se arrastra).
-          "relative rounded-lg border px-2 py-1.5 transition-[color,background-color,border-color,box-shadow,scale] duration-(--duration-fast) ease-(--ease-out) focus-ring",
-          !readOnly && "cursor-pointer",
+          "relative rounded-lg border px-2 py-1.5 transition-[color,background-color,border-color,box-shadow,scale] duration-(--duration-fast) ease-(--ease-out)",
           isDropTarget
             // Crece un 1.5% bajo el puntero: el hueco "acepta" antes de soltar.
             // `z-(--z-sticky)` para que crezca por encima de sus vecinos, no por debajo.
@@ -165,6 +163,24 @@ function SlotCell({
                     : "border-dashed border-border-strong bg-background/50 hover:border-primary/50 hover:bg-primary/5",
         )}
       >
+        {/* El botón cubre el hueco entero y los de dentro van por encima: un
+            botón no puede contener otros. */}
+        {!readOnly && (
+          <button
+            type="button"
+            className="absolute inset-0 cursor-pointer rounded-lg focus-ring"
+            title={avisos.join(" · ") || undefined}
+            aria-pressed={isSelected}
+            aria-label={
+              referee
+                ? `${slotLabel}: ${referee.nombre}`
+                : isSelected
+                  ? `Hueco ${cell.slotIndex + 1} · elige un juez de la lista`
+                  : `Hueco ${cell.slotIndex + 1} · clic o arrastra · ${slotLabel}`
+            }
+            onClick={() => onSelectSlot(isSelected ? null : slotKey)}
+          />
+        )}
         {referee ? (
           // Una sola fila: nivel, nombre, avisos y acciones. Antes eran tres
           // (nombre, insignias y botones diminutos de 20 px).
@@ -222,13 +238,10 @@ function SlotCell({
                 )}
               </>
             ) : (
-              <div className="flex shrink-0 items-center">
+              <div className="relative flex shrink-0 items-center">
                 <button
                   type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onToggleFlag(slotKey, "compartido");
-                  }}
+                  onClick={() => onToggleFlag(slotKey, "compartido")}
                   title="Compartido (*) — permite solape tarima/pesaje"
                   aria-label="Compartido"
                   aria-pressed={slotFlags?.compartido ? "true" : "false"}
@@ -243,10 +256,7 @@ function SlotCell({
                 </button>
                 <button
                   type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onToggleFlag(slotKey, "intercambio");
-                  }}
+                  onClick={() => onToggleFlag(slotKey, "intercambio")}
                   title="Intercambio (↑↓)"
                   aria-label="Intercambio"
                   aria-pressed={slotFlags?.intercambio ? "true" : "false"}
@@ -262,10 +272,7 @@ function SlotCell({
                 <button
                   type="button"
                   className="flex h-6 w-6 items-center justify-center rounded-md text-subtle-muted transition-colors hover:bg-surface-hover hover:text-foreground focus-ring"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onClear(slotKey);
-                  }}
+                  onClick={() => onClear(slotKey)}
                   aria-label="Quitar asignación"
                   title="Quitar asignación"
                 >

@@ -9,6 +9,8 @@ import { stripRefereeListPII } from "@/lib/referee-pii";
 import { dataService } from "@/server/services";
 import { getConvocatoriaDeCampeonato } from "@/server/convocatorias";
 
+export const metadata = { title: "Tarima" };
+
 interface CompetitionPageProps {
   params: Promise<{ id: string }>;
 }

@@ -2,6 +2,8 @@ import { PromotionsBoard } from "@/components/promotions/promotions-board";
 import { canManageJudges, canReviewPromotions, getSession, redirectSinAcceso } from "@/lib/auth/session";
 import { dataService } from "@/server/services";
 
+export const metadata = { title: "Ascensos" };
+
 export default async function PromotionsPage() {
   const user = await getSession();
   if (!user) return redirectSinAcceso();

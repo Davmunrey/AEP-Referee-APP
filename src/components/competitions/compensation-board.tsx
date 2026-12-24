@@ -541,18 +541,25 @@ export function CompensationBoard({
       )}
 
       {canManage && claims.some((c) => c.status !== "pagado") && (
-        <p className="-mb-2 text-xs text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           Escribe los km ida+vuelta (solo números) y pulsa Enter o sal del campo para guardar.
         </p>
       )}
-      <div className="overflow-x-auto rounded-xl border border-border-muted">
+      <div
+        className="overflow-x-auto rounded-xl border border-border-muted focus-ring"
+        role="region"
+        aria-label="Liquidaciones por juez"
+        tabIndex={0}
+      >
         <table className="w-full min-w-[880px] text-left text-sm">
           {/* Cabecera: peso semibold como en el resto de tablas de la app, y las
               columnas de dinero alineadas a la derecha junto a sus cifras — un
               importe se lee por la coma, no por la primera letra. */}
           <thead className="border-b border-border-muted bg-surface/40 text-xs font-medium text-muted-foreground">
             <tr>
-              <th className="w-8 px-2 py-2" />
+              <th className="w-8 px-2 py-2">
+                <span className="sr-only">Desglose</span>
+              </th>
               <th className="px-3 py-2">Juez</th>
               <th className="px-3 py-2">Funciones</th>
               <th className="px-3 py-2">Km i+v</th>
@@ -566,7 +573,11 @@ export function CompensationBoard({
                 Mont.
               </th>
               <th className="px-3 py-2 text-right">Total</th>
-              {canManage && <th className="px-3 py-2" />}
+              {canManage && (
+                <th className="px-3 py-2">
+                  <span className="sr-only">Acciones</span>
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -620,6 +631,10 @@ export function CompensationBoard({
                           fuera de tarima
                         </span>
                       )}
+                      {/* En móvil la columna Total queda fuera de la pantalla. */}
+                      <span className="mt-0.5 block text-xs font-normal tabular-nums text-muted-foreground md:hidden">
+                        {claim.financialComplete ? formatReceiptAmountEur(claim.totalAmount) : "Faltan los km"}
+                      </span>
                     </td>
                     <td className="px-3 py-2 text-xs text-foreground-secondary">
                       {formatDutySessionsSummary(claim)}

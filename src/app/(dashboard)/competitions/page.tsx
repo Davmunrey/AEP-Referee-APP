@@ -11,6 +11,8 @@ import { dataService } from "@/server/services";
 import { Plus } from "lucide-react";
 import { contar } from "@/lib/plural";
 
+export const metadata = { title: "Campeonatos" };
+
 export default async function CompetitionsPage() {
   const user = await getSession();
   if (!user) return redirectSinAcceso();

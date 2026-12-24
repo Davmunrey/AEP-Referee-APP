@@ -165,7 +165,7 @@ export default function SignInPage() {
     // Fondo liso del lienzo: la marca la ponen el logotipo y el botón rojo;
     // el halo y el degradado de antes solo restaban calma a una pantalla que
     // se ve a diario.
-    <div className="flex min-h-screen items-center justify-center bg-canvas px-4 py-10">
+    <main className="flex min-h-screen items-center justify-center bg-canvas px-4 py-10">
       <div className="w-full max-w-sm">
         <div className="mb-8 flex flex-col items-center">
           <Image
@@ -442,6 +442,6 @@ export default function SignInPage() {
 
         <SiteFooter className="mt-6" />
       </div>
-    </div>
+    </main>
   );
 }

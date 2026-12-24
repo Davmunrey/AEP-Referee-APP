@@ -4,7 +4,7 @@ import { getSession, redirectSinAcceso } from "@/lib/auth/session";
 import { dataService } from "@/server/services";
 
 export const metadata: Metadata = {
-  title: "Soporte — AEP Tarima",
+  title: "Soporte",
 };
 
 export default async function TicketsPage() {

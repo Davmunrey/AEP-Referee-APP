@@ -34,6 +34,10 @@ import { currentSeasonYear, historySeasons, seasonRange } from "@/lib/season";
 import { zoneScopeOf, zoneVisibilityFilter } from "@/lib/zone-scope";
 import { afterResponse } from "@/lib/after-response";
 
+/** Entradas de actividad que enseña el panel, y las que se leen para llegar a ellas. */
+const ACTIVIDAD_VISIBLE = 20;
+const ACTIVIDAD_LEIDA_POR_ZONA = 500;
+
 export const analyticsService = {
   getMeta: async (user: SessionUser): Promise<AppMeta> => ({
     zones: await getZones(),
@@ -133,7 +137,11 @@ export const analyticsService = {
       fetchAllPagesOf<Record<string, unknown>>("competitions", (from, to) =>
         competitionQuery.range(from, to),
       ),
-      activityQuery.order("created_at", { ascending: false }).limit(20),
+      // El filtro por zona se hace después, en memoria: con 20 filas de toda
+      // España, a un delegado le quedaban dos o ninguna de las suyas.
+      activityQuery
+        .order("created_at", { ascending: false })
+        .limit(zoneScopeOf(user).kind === "all" ? ACTIVIDAD_VISIBLE : ACTIVIDAD_LEIDA_POR_ZONA),
       fetchAllPagesOf<{ estado: string; disp?: boolean; zona?: unknown }>("referees", (from, to) =>
         refereeQuery.range(from, to),
       ),
@@ -203,7 +211,8 @@ export const analyticsService = {
     const activityItems = (activity ?? [])
       .map((r) => mapActivity(r as Record<string, unknown>))
       .filter((item) => canSeeActivity(item, user.role))
-      .filter((item) => zoneScopeOf(user).kind === "all" || competitionNames.has(item.evento));
+      .filter((item) => zoneScopeOf(user).kind === "all" || competitionNames.has(item.evento))
+      .slice(0, ACTIVIDAD_VISIBLE);
     const scopedReferees = ((referees ?? []) as { estado: string; disp?: boolean; zona?: unknown }[]).filter(
       (r) => visibleEnZona(String(r.zona ?? "")),
     );
@@ -290,7 +299,7 @@ export const analyticsService = {
     // pesa: solo se leen las temporadas que enseña el histórico.
     const history = historySeasons(years, selectedYear);
     const selectedRange = seasonRange(selectedYear);
-    const [loaded, approvals] = await Promise.all([
+    const [loaded, approvals, pendientes] = await Promise.all([
       history.length === 0
         ? Promise.resolve([])
         : loadSeasonCompetitions(user, seasonRange(history[0]!, history[history.length - 1]!)),
@@ -302,6 +311,15 @@ export const analyticsService = {
           .select("status, submitted_at, zona")
           .gte("submitted_at", selectedRange.from)
           .lt("submitted_at", selectedRange.before!)
+          .order("id", { ascending: true })
+          .range(from, to),
+      ),
+      // La cola es la de hoy, se enviara el año que se enviara.
+      fetchAllPagesOf<Record<string, unknown>>("approval_proposals", (from, to) =>
+        supabase
+          .from("approval_proposals")
+          .select("status, zona")
+          .eq("status", "pendiente")
           .order("id", { ascending: true })
           .range(from, to),
       ),
@@ -402,7 +420,8 @@ export const analyticsService = {
         criticalCompetitions: selectedYearAgg?.criticalCompetitions ?? 0,
         activeReferees: scopedReferees.filter((r) => r.estado === "Activo").length,
         totalReferees: scopedReferees.length,
-        pendingApprovals: approvalsForYear.filter((a) => a.status === "pendiente").length,
+        // La misma cifra que enseña Aprobaciones al pulsar.
+        pendingApprovals: pendientes.filter((a) => visibleEnZonaExport(String(a.zona ?? ""))).length,
         uniqueAssignedReferees: selectedYearAgg?.refereeIds.size ?? 0,
         filledSlots: selectedYearAgg?.filledSlots ?? 0,
         openSlots: selectedYearAgg ? Math.max(0, selectedYearAgg.requiredSlots - selectedYearAgg.filledSlots) : 0,

@@ -354,15 +354,17 @@ describe("analítica: una sola carga", () => {
     expect(antigua.res.totals).toMatchObject({ competitions: 1, filledSlots: 1 });
   });
 
-  it("las propuestas se piden solo del año elegido", async () => {
+  it("las propuestas revisadas se piden solo del año elegido; las pendientes, todas", async () => {
     tables.approval_proposals = [
       { id: "p1", status: "rechazado", submitted_at: "2025-12-31T23:00:00+00:00", zona: "CENTRO" },
       { id: "p2", status: "pendiente", submitted_at: "2026-02-01T10:00:00+00:00", zona: "CENTRO" },
+      { id: "p3", status: "pendiente", submitted_at: "2025-12-30T10:00:00+00:00", zona: "CENTRO" },
     ];
     const res = await analyticsService.getAnalytics(admin, 2026);
-    expect(res.totals.pendingApprovals).toBe(1);
+    // La cola pendiente es la de hoy, también la enviada otro año.
+    expect(res.totals.pendingApprovals).toBe(2);
     expect(res.rejectionRate).toBeNull();
-    const lectura = calls.find((c) => c.table === "approval_proposals")!;
+    const lectura = calls.find((c) => c.table === "approval_proposals" && c.gte)!;
     expect([lectura.gte![1], lectura.lt![1]]).toEqual(["2026-01-01", "2027-01-01"]);
   });
 
@@ -408,6 +410,19 @@ describe("panel: salud y sanciones en la primera tanda", () => {
       { id: "q1", status: "pendiente", zona: "CENTRO" },
       { id: "q2", status: "aprobado", zona: "CENTRO" },
     ];
+  });
+
+  it("un delegado ve la actividad de su zona aunque haya mucha de otras después", async () => {
+    const fila = (i: number, evento: string) => ({
+      id: `a${i}`, tipo: "cambio", actor: "X", accion: "hizo", evento, hace: "", created_at: new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString(),
+    });
+    tables.activity_log = [
+      fila(0, String(tables.competitions![0]!.nombre)),
+      ...Array.from({ length: 60 }, (_, i) => fila(i + 1, "De otra zona")),
+    ];
+    const delegado = { ...admin, role: "delegado_zona", zona: "CENTRO" } as SessionUser;
+    expect((await analyticsService.getDashboard(delegado)).activity).toHaveLength(1);
+    expect((await analyticsService.getDashboard(admin)).activity).toHaveLength(20);
   });
 
   it("lee la captura de salud y las alertas antes de la etapa de asignaciones", async () => {

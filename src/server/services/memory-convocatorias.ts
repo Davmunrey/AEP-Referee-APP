@@ -105,7 +105,9 @@ async function addConvocatoriaZonas(convocatoriaId: string, zonas: ConvocatoriaZ
   if (!c) return;
   const now = new Date().toISOString();
   for (const z of zonas) {
-    if (c.zonas.some((x) => x.zona === z.zona)) continue;
+    const previa = c.zonas.find((x) => x.zona === z.zona);
+    if (previa && previa.estado !== "rechazada") continue;
+    if (previa) c.zonas.splice(c.zonas.indexOf(previa), 1);
     c.zonas.push({ ...z, solicitadaAt: now, resueltaAt: z.estado === "pendiente" ? undefined : now });
   }
 }

@@ -446,7 +446,9 @@ export function RefereesDirectory({
                     en una tabla de nueve columnas los títulos tienen que pesar
                     más que el dato para poder guiar la lectura. */}
                 <tr className="border-b border-border text-left text-xs font-medium text-muted-foreground">
-                  <th className="w-10 px-4 py-2" />
+                  <th className="w-10 px-4 py-2">
+                    <span className="sr-only">Inicial</span>
+                  </th>
                   <th className="px-4 py-2 font-semibold">Juez</th>
                   <th className="px-4 py-2 font-semibold">Localidad</th>
                   <th className="px-4 py-2 font-semibold">Zona</th>
@@ -454,7 +456,9 @@ export function RefereesDirectory({
                   <th className="px-4 py-2 font-semibold">Estado</th>
                   <th className="px-4 py-2 text-right font-semibold">Plazas (histórico)</th>
                   <th className="px-4 py-2 font-semibold">Última competición</th>
-                  <th className="w-12 px-4 py-2" />
+                  <th className="w-12 px-4 py-2">
+                    <span className="sr-only">Acciones</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
