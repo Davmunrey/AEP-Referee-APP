@@ -165,8 +165,8 @@ export const supabaseDataService = {
     compensationService.calculateAllDistances(competitionId),
   getCompensationClaimForExport: (competitionId: string, refereeId: string) =>
     compensationService.getClaimForExport(competitionId, refereeId),
-  getCompensationHub: (user: import("@/lib/types").SessionUser) =>
-    compensationService.getHub(user),
+  getCompensationHub: (user: import("@/lib/types").SessionUser, season?: number) =>
+    compensationService.getHub(user, season),
 
   // ── Tickets de soporte ────────────────────────────────────────────────────
   getTickets: ticketService.getTickets,

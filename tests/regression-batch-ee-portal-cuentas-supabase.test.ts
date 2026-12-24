@@ -110,6 +110,12 @@ vi.mock("@/server/destinatarios", () => ({
   gestionNacional: async () => ["nacional"],
 }));
 
+const isLeakedPassword = vi.fn(async (_password: string) => false);
+vi.mock("@/lib/security/pwned-passwords", async (original) => ({
+  ...(await original<typeof import("@/lib/security/pwned-passwords")>()),
+  isLeakedPassword: (password: string) => isLeakedPassword(password),
+}));
+
 const { issueAccessCodes, redeemAccessCode, requestJudgeAccess, revokeJudgeAccess, getJudgeAccessStatuses } =
   await import("@/server/services/judge-accounts");
 
@@ -249,6 +255,22 @@ describe("canjear el código (Supabase)", () => {
     const [r] = await issueAccessCodes([ficha()]);
     expect(await redeemAccessCode("ana@aep.test", r!.code!, "corta")).toBe("contrasena-corta");
     expect(await redeemAccessCode("ana@aep.test", r!.code!, "ahora-si-larga")).toBe("ok");
+  });
+
+  it("una contraseña filtrada se rechaza sin gastar el código", async () => {
+    const [r] = await issueAccessCodes([ficha()]);
+    isLeakedPassword.mockResolvedValueOnce(true);
+    expect(await redeemAccessCode("ana@aep.test", r!.code!, "password123")).toBe("contrasena-filtrada");
+    expect(passwords["u-1"]).not.toBe("password123");
+    expect(tables.judge_access_codes![0]).toMatchObject({ attempts: 0 });
+    expect(await redeemAccessCode("ana@aep.test", r!.code!, "otra-clave-123")).toBe("ok");
+  });
+
+  it("con un código que no vale ni siquiera se consulta la contraseña", async () => {
+    await issueAccessCodes([ficha()]);
+    isLeakedPassword.mockClear();
+    expect(await redeemAccessCode("ana@aep.test", "AAAAAAAA", "password123")).toBe("invalido");
+    expect(isLeakedPassword).not.toHaveBeenCalled();
   });
 });
 

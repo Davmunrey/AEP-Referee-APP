@@ -88,9 +88,8 @@ ascensos.
 de las sanciones desde el código; si un proceso falla a medias, la ficha queda
 desincronizada y nada lo detecta.
 
-**Crecimiento.** El hub de compensación y la analítica leen todo el histórico
-sin acotar por temporada. Funciona hoy; conviene decidir el corte antes de que
-duela.
+**Crecimiento.** El hub de compensación y la analítica leían todo el histórico
+sin acotar por temporada. Resuelto: ver «Lecturas sin acotar» más abajo.
 
 ## Seguimiento (octubre 2026)
 
@@ -106,7 +105,7 @@ octubre (PRs #76–#187):
 | Expediente disciplinario visible para todos | **Acotado** (#151, #167): un delegado de zona solo lee las sanciones de su zona, y sin zona no lee ninguna. El responsable financiero y `solo_ver` no ven ni el expediente ni el estado «Sancionado» (tabla `SANCTION_ACCESS` en `src/lib/permissions.ts`). |
 | Estado sancionador derivado desde el código | Sin cambios de esquema; la liberación de una ficha que no se pudo actualizar se reintenta (#145). |
 | Claves ajenas sin índice | **Resuelto** (migración `039`). |
-| Lecturas sin acotar | Todas las lecturas que crecen paginan con desempate estable (#122, #138, #178, #187); el corte por temporada del hub y la analítica sigue pendiente de decidir. |
+| Lecturas sin acotar | Todas las lecturas que crecen paginan con desempate estable (#122, #138, #178, #187); el hub carga una temporada y la analítica, cinco; las demás se eligen en pantalla (`src/lib/season.ts`). |
 
 ## Descartado tras verificarlo
 

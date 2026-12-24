@@ -11,6 +11,7 @@ import {
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getSupabaseAnonKey, getSupabaseUrl, isSupabaseConfigured } from "@/lib/supabase/env";
 import { jsonError, jsonOk } from "@/lib/api/route-utils";
+import { isLeakedPassword, LEAKED_PASSWORD_MESSAGE } from "@/lib/security/pwned-passwords";
 
 /**
  * Self-service: el usuario autenticado cambia SU PROPIA contraseña. Vale
@@ -71,6 +72,8 @@ export async function POST(request: Request) {
     return jsonError("La contraseña actual no es correcta", 400);
   }
   await clearLoginAttemptsShared(ip, user.email);
+
+  if (await isLeakedPassword(newPassword)) return jsonError(LEAKED_PASSWORD_MESSAGE, 400);
 
   // Actualiza por id con la service role.
   const admin = createAdminClient();

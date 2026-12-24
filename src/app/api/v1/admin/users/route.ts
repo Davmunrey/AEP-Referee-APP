@@ -8,6 +8,7 @@ import { jsonError, jsonOk, jsonServerError } from "@/lib/api/route-utils";
 import { listAdminUsers } from "@/server/services/admin-users";
 import { recordAccessChange } from "@/server/services/admin-audit";
 import { ROLE_LABELS, USER_ROLES, type UserRole } from "@/lib/types";
+import { isLeakedPassword, LEAKED_PASSWORD_MESSAGE } from "@/lib/security/pwned-passwords";
 import { TEXT_MAX, textTooLong } from "@/lib/api/text-limits";
 
 export async function GET() {
@@ -79,6 +80,7 @@ export async function POST(request: Request) {
   if (password.length > MAX_LOGIN_PASSWORD_LENGTH) {
     return jsonError("Contraseña no válida", 400);
   }
+  if (await isLeakedPassword(password)) return jsonError(LEAKED_PASSWORD_MESSAGE, 400);
 
   const iniciales = nombre
     .split(" ")

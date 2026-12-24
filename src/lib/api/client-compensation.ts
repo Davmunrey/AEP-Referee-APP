@@ -12,7 +12,10 @@ import type { CompensationClaimPatch } from "@/lib/judge-compensation/claim-patc
 export type { CompensationClaimPatch };
 
 export const compensationApi = {
-  getCompensationHub: () => request<CompensationHubSummary>("/compensation/hub"),
+  getCompensationHub: (season?: number) =>
+    request<CompensationHubSummary>(
+      season === undefined ? "/compensation/hub" : `/compensation/hub?year=${season}`,
+    ),
 
   getCompensation: (competitionId: string) =>
     request<CompetitionCompensationSummary>(`/competitions/${competitionId}/compensation`),

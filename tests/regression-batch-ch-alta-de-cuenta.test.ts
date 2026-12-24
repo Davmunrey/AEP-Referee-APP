@@ -36,6 +36,12 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
+const isLeakedPassword = vi.fn(async (_password: string) => false);
+vi.mock("@/lib/security/pwned-passwords", async (original) => ({
+  ...(await original<typeof import("@/lib/security/pwned-passwords")>()),
+  isLeakedPassword: (password: string) => isLeakedPassword(password),
+}));
+
 const { POST } = await import("@/app/api/v1/admin/users/route");
 
 const ADMIN = { id: "u1", role: "super_admin", nombre: "Admin" };
@@ -57,6 +63,14 @@ beforeEach(() => {
 });
 
 describe("lo que se le dice a quien da de alta", () => {
+  it("una contraseña filtrada es un 400 y no crea la cuenta", async () => {
+    isLeakedPassword.mockResolvedValueOnce(true);
+    const res = await post(cuenta({ password: "password123" }));
+    expect(res.status).toBe(400);
+    await expect(res.json()).resolves.toMatchObject({ error: expect.stringContaining("filtraciones") });
+    expect(createUser).not.toHaveBeenCalled();
+  });
+
   it("un e-mail que ya tiene cuenta es un 409 con su motivo", async () => {
     createUser.mockResolvedValue({
       data: { user: null },

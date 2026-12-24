@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, afterEach } from "vitest";
 import type { Competition, SessionUser } from "@/lib/types";
 
 // Rendimiento de compensación sin cambiar lo que se ve ni lo que se guarda.
@@ -21,6 +21,8 @@ type Call = {
   columns: string;
   eq: [string, unknown][];
   inFilter: [string, unknown[]] | null;
+  desde: string | null;
+  antesDe: string | null;
   depth: number;
 };
 
@@ -33,8 +35,23 @@ let calls: Call[];
 let depth = 0;
 let staleUpdate = false;
 
+/** Incrustaciones de PostgREST que piden el hub y la lista de campeonatos. */
+function incrustar(row: Row, columns: string): Row {
+  const de = (t: string) => (tables[t] ?? []).filter((r) => r.competition_id === row.id);
+  const out: Row = { ...row };
+  if (columns.includes("roster_assignments(")) out.roster_assignments = de("roster_assignments");
+  if (columns.includes("open_claims:")) {
+    const claims = de("judge_compensation_claims");
+    out.claims = claims.slice(0, 1);
+    out.open_claims = claims
+      .filter((c) => ["borrador", "enviado", "aprobado"].includes(String(c.status)))
+      .slice(0, 1);
+  }
+  return out;
+}
+
 function query(table: string) {
-  const state: Call = { table, op: "select", columns: "*", eq: [], inFilter: null, depth };
+  const state: Call = { table, op: "select", columns: "*", eq: [], inFilter: null, desde: null, antesDe: null, depth };
   let from: number | null = null;
   let to: number | null = null;
   const run = (mode: "list" | "single" | "maybe") => {
@@ -64,8 +81,11 @@ function query(table: string) {
         let hit = (tables[table] ?? []).filter(
           (r) =>
             state.eq.every(([c, v]) => r[c] === v) &&
+            (!state.desde || String(r.fecha) >= state.desde) &&
+            (!state.antesDe || String(r.fecha) < state.antesDe) &&
             (!state.inFilter || state.inFilter[1].includes(r[state.inFilter[0]])),
         );
+        if (table === "competitions") hit = hit.map((r) => incrustar(r, state.columns));
         if (from != null && to != null) hit = hit.slice(from, to + 1);
         if (mode === "list") resolve({ data: hit, error: null });
         else if (hit[0]) resolve({ data: hit[0], error: null });
@@ -85,7 +105,10 @@ function query(table: string) {
     upsert: () => ((state.op = "upsert"), q),
     delete: () => ((state.op = "delete"), q),
     eq: (c: string, v: unknown) => (state.eq.push([c, v]), q),
-    in: (c: string, v: unknown[]) => ((state.inFilter = [c, v]), q),
+    // Un filtro sobre una incrustación («open_claims.status») no quita filas.
+    in: (c: string, v: unknown[]) => (c.includes(".") || (state.inFilter = [c, v]), q),
+    gte: (_c: string, v: string) => ((state.desde = v), q),
+    lt: (_c: string, v: string) => ((state.antesDe = v), q),
     order: () => q,
     limit: () => q,
     range: (f: number, t: number) => ((from = f), (to = t), run("list")),
@@ -318,14 +341,72 @@ describe("hub de compensación (Supabase)", () => {
     expect(item.provisionalTotal).toBeGreaterThanOrEqual(50);
   });
 
-  it("plantillas solo de campeonatos con jueces, y los jueces en paralelo con las liquidaciones", async () => {
-    await compensationService.getHub(ADMIN);
-    const plantillas = reads("competitions").filter((c) => c.columns === "id, template, tipo");
-    expect(plantillas).toHaveLength(1);
-    expect(plantillas[0].inFilter?.[1]).toEqual(["c1"]);
+  it("una lectura de la temporada con plantilla y tarima, y los jueces en paralelo con las liquidaciones", async () => {
+    await compensationService.getHub(ADMIN, 2026);
+    expect(reads("roster_assignments")).toHaveLength(0);
+    // La de la temporada y la mínima de todas, a la vez.
+    expect(reads("competitions").map((c) => [c.desde, c.depth])).toEqual([
+      ["2026-01-01", 0],
+      [null, 0],
+    ]);
     const jueces = reads("referees");
     const liquidaciones = reads("judge_compensation_claims").filter((c) => c.columns === "*");
     expect(jueces[0].depth).toBe(liquidaciones[0].depth);
+  });
+
+  describe("corte por temporada", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-24T12:00:00Z") });
+      const claim = (competition_id: string, referee_id: string, status: string): Row => ({
+        id: `cmp-${competition_id}-${referee_id}`,
+        competition_id,
+        referee_id,
+        referee_name: "Ana Ruiz",
+        status,
+        travel_mode: "none",
+        total_amount: 30,
+        updated_at: STORED_AT,
+      });
+      tables.competitions.push(
+        competitionRow("pagado25", "2025-02-01"),
+        competitionRow("abierto25", "2025-12-31"),
+        competitionRow("sinGuardar24", "2024-05-01"),
+        competitionRow("proximo27", "2027-01-30"),
+      );
+      for (const id of ["pagado25", "abierto25", "sinGuardar24", "proximo27"]) {
+        tables.roster_assignments.push({ competition_id: id, slot_key: "S1_central_0", referee_id: "j1", flags: {} });
+      }
+      tables.judge_compensation_claims.push(
+        claim("pagado25", "j1", "pagado"),
+        claim("abierto25", "j1", "aprobado"),
+      );
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it("por defecto, la actual y lo ya programado después; de las demás, cuántos hay sin cerrar", async () => {
+      const hub = await compensationService.getHub(ADMIN);
+      expect(hub.items.map((i) => i.competitionId)).toEqual(["proximo27", "c1"]);
+      expect(hub).toMatchObject({ season: 2026, currentSeason: 2026, includesUpcoming: true });
+      expect(hub.seasons).toEqual([
+        { year: 2026, openCompetitions: 2 },
+        { year: 2025, openCompetitions: 1 },
+        // Con jueces y ninguna liquidación guardada también está sin cerrar.
+        { year: 2024, openCompetitions: 1 },
+      ]);
+      // Las liquidaciones de otras temporadas no se descargan.
+      const pedidas = reads("judge_compensation_claims").flatMap((c) => c.inFilter?.[1] ?? []);
+      expect(pedidas).toEqual(["c1", "c2", "proximo27"]);
+    });
+
+    it("una temporada anterior enseña todo lo suyo, cerrado o no, hasta el 31 de diciembre", async () => {
+      const hub = await compensationService.getHub(ADMIN, 2025);
+      expect(hub.items.map((i) => i.competitionId)).toEqual(["abierto25", "pagado25"]);
+      expect(hub.season).toBe(2025);
+    });
+
+    it("un año futuro es la temporada actual", async () => {
+      expect((await compensationService.getHub(ADMIN, 2027)).season).toBe(2026);
+    });
   });
 });
 

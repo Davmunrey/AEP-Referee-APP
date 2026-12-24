@@ -60,14 +60,12 @@ Valida tablas críticas, allowlist usuarios activos y bloqueo anon.
 - Sincronización en vivo sin tormenta de APIs redundantes.
 - JS compartido por página: ~105 kB, sin SDK de terceros (Sentry retirado en v2.13).
 
-## Seguridad — único item pendiente
+## Seguridad
 
-- **Leaked Password Protection** (HaveIBeenPwned) en Supabase Auth: toggle manual del panel (no es código). Es el único punto de seguridad abierto tras el endurecimiento RLS de la migración `033`.
+- **Contraseñas filtradas**: comprobación propia en el servidor contra Pwned Passwords (ver `docs/AUTH.md`). El «Leaked Password Protection» de Supabase exige el plan Pro y no se usa.
 
 ## Backlog menor (no bloquea producción)
 
-- E2E completo importar horario → cuadrante → export.
-- E2E smoke compensación (`/compensation`).
 - Sustitución librería `xlsx`.
 - Restore real en staging.
 

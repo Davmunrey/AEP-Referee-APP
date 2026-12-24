@@ -308,7 +308,7 @@ export const KNOWLEDGE_BASE: HelpEntry[] = [
     question: "¿Dónde está el panel de compensación?",
     keywords: ["compensacion", "panel", "facturacion", "recibos", "financiero", "hub", "km pendientes"],
     answer:
-      "El rol responsable financiero de jueces (y super_admin) accede a «Compensación» en el menú lateral. Lista todos los campeonatos con jueces en tarima, km pendientes, estado y total confirmado. Pulsa Abrir para gestionar cada campeonato.",
+      "El rol responsable financiero de jueces (y super_admin) accede a «Compensación» en el menú lateral. Lista los campeonatos de la temporada con jueces en tarima, km pendientes, estado y total confirmado; los años de la cabecera cambian de temporada. Pulsa Abrir para gestionar cada campeonato.",
     links: [{ label: "Compensación", href: "/compensation" }],
     roles: ["super_admin", "responsable_financiero_jueces"],
   },

@@ -5,7 +5,7 @@ import { enumerateSlotKeys } from "@/lib/roster-template";
 import { pickActiveRosterHref } from "@/lib/nav-utils";
 import type { AnalyticsPayload, SessionUser } from "@/lib/types";
 import { getCompetitionTemplate, getStore, getZones } from "@/server/store";
-import { yearFromIso } from "./memory-helpers";
+import { currentSeasonYear, historySeasons, yearFromIso } from "@/lib/season";
 import { getCompetitions, getApprovals } from "./memory-competitions";
 
 export async function getNavCounts(user?: SessionUser) {
@@ -33,7 +33,7 @@ export async function getAnalytics(
   const selectedYear =
     requestedYear != null && years.includes(requestedYear)
       ? requestedYear
-      : years[years.length - 1] ?? new Date().getFullYear();
+      : years[years.length - 1] ?? currentSeasonYear();
   const yearAgg = new Map<number, { competitions: number; criticalCompetitions: number; requiredSlots: number; filledSlots: number; refereeIds: Set<string> }>();
   const zoneAgg = new Map<string, { competitions: number; criticalCompetitions: number; requiredSlots: number; filledSlots: number; refereeIds: Set<string> }>();
   const topRefAgg = new Map<string, { competitionIds: Set<string>; slots: number }>();
@@ -77,7 +77,9 @@ export async function getAnalytics(
     }
   }
 
-  const yearlyHistory = [...yearAgg.entries()].sort((a, b) => a[0] - b[0]).map(([year, agg]) => ({
+  // Misma ventana que el twin de Supabase.
+  const history = historySeasons(years, selectedYear);
+  const yearlyHistory = [...yearAgg.entries()].filter(([year]) => history.includes(year)).sort((a, b) => a[0] - b[0]).map(([year, agg]) => ({
     year, competitions: agg.competitions, criticalCompetitions: agg.criticalCompetitions,
     requiredSlots: agg.requiredSlots, filledSlots: agg.filledSlots, uniqueAssignedReferees: agg.refereeIds.size,
   }));
@@ -125,7 +127,7 @@ export async function getAnalytics(
 }
 
 /** Twin de `analyticsService.getAnalyticsWithCompetitions`. En memoria no hay
- * nada que ahorrar: es lo mismo que pedir las dos cosas por separado. */
+ * nada que ahorrar. */
 export async function getAnalyticsWithCompetitions(
   user?: SessionUser,
   requestedYear?: number,
@@ -134,5 +136,8 @@ export async function getAnalyticsWithCompetitions(
     getAnalytics(user, requestedYear),
     getCompetitions(user),
   ]);
-  return { analytics, competitions };
+  return {
+    analytics,
+    competitions: competitions.filter((c) => yearFromIso(c.fecha) === analytics.selectedYear),
+  };
 }

@@ -1,4 +1,4 @@
-import type { CompensationHubItem, CompensationHubSummary } from "./hub-types";
+import type { CompensationHubItem, CompensationHubSeasons, CompensationHubSummary } from "./hub-types";
 import type { CompetitionCompensationSummary } from "./types";
 import type { Competition } from "@/lib/types";
 
@@ -29,6 +29,7 @@ export function buildHubItem(
 export function buildHubSummary(
   competitions: Competition[],
   summaries: Map<string, CompetitionCompensationSummary>,
+  seasons: CompensationHubSeasons,
 ): CompensationHubSummary {
   const items = competitions
     .map((comp) => {
@@ -47,6 +48,7 @@ export function buildHubSummary(
   const round = (n: number) => Math.round(n * 100) / 100;
 
   return {
+    ...seasons,
     items: withJudges,
     totalPendingKm,
     readyCount: ready.length,

@@ -21,7 +21,6 @@ import { canSeeActivity, canSeeSanctionStatus, SANCTION_ACTIVITY } from "@/lib/p
 import { expireStaleSanctions, getSanctionAlerts } from "@/server/services/referee-sanctions";
 import {
   applyLastHealthSnapshot,
-  cachedLoadAllAssignments,
   loadAssignmentsFor,
   db,
   fetchAllPagesOf,
@@ -30,44 +29,10 @@ import {
   recordHealthSnapshot,
   yearFromIso,
 } from "./supabase-helpers";
+import { loadCompetitionDates, loadSeasonCompetitions } from "./supabase-seasons";
+import { currentSeasonYear, historySeasons, seasonRange } from "@/lib/season";
 import { zoneScopeOf, zoneVisibilityFilter } from "@/lib/zone-scope";
 import { afterResponse } from "@/lib/after-response";
-
-/**
- * Campeonatos visibles para `user` con la cobertura viva aplicada, y la
- * plantilla normalizada de cada uno, de UNA sola lectura `select("*")`.
- *
- * Replica `competitionService.getCompetitions` (mismo orden fecha+id, mismo
- * paginado, mismo filtro fail-closed del delegado de zona) pero conserva la
- * plantilla, que getCompetitions calcula y descarta. Antes la analítica la
- * volvía a pedir con otra lectura entera de `competitions` solo para eso. Y
- * recibe las asignaciones ya cargadas, en vez de volver a pedirlas por su
- * cuenta: fuera de un render RSC `cache()` no deduplica nada.
- */
-function loadVisibleCompetitionsWithTemplates(
-  user: SessionUser | undefined,
-  rows: Record<string, unknown>[],
-  assignmentsByComp: Map<string, Record<string, string>>,
-): { competitions: Competition[]; templateById: Map<string, RosterSession[]> } {
-  const templateById = new Map<string, RosterSession[]>();
-  const list = rows.map((row) => {
-    const comp = mapCompetition(row);
-    const template = normalizeCompetitionTemplate(
-      (row.template as RosterSession[] | null) ?? null,
-      comp.tipo,
-    );
-    templateById.set(comp.id, template);
-    return applyCoverageToCompetition(comp, template, assignmentsByComp.get(comp.id) ?? {});
-  });
-  // Fail-closed, igual que getCompetitions: sin zona reconocible el delegado
-  // no ve ningún campeonato.
-  if (user?.role === "delegado_zona") {
-    const userZone = resolveZoneCode(user.zona);
-    if (!userZone) return { competitions: [], templateById };
-    return { competitions: list.filter((c) => resolveZoneCode(c.zona) === userZone), templateById };
-  }
-  return { competitions: list, templateById };
-}
 
 export const analyticsService = {
   getMeta: async (user: SessionUser): Promise<AppMeta> => ({
@@ -285,10 +250,9 @@ export const analyticsService = {
   getAnalytics: async (user?: SessionUser, requestedYear?: number): Promise<AnalyticsPayload> =>
     (await analyticsService.getAnalyticsWithCompetitions(user, requestedYear)).analytics,
 
-  /** La analítica y la lista de campeonatos visibles de una sola carga. La
-   * exportación CSV necesita las dos y, en un route handler, `cache()` no
-   * deduplica: pedirlas por separado recorría roster_assignments entero tres
-   * veces y `competitions` dos. */
+  /** La analítica y los campeonatos de la temporada elegida de una sola carga:
+   * la exportación CSV necesita las dos cosas y, en un route handler, `cache()`
+   * no deduplica. */
   getAnalyticsWithCompetitions: async (
     user?: SessionUser,
     requestedYear?: number,
@@ -298,40 +262,12 @@ export const analyticsService = {
     // Ver `zone-scope`: una zona ilegible no es «sin restricción».
     const visibleEnZonaExport = zoneVisibilityFilter(user);
     const supabase = db();
-    // Lecturas independientes en paralelo (antes eran ~6 awaits en serie en la
-    // página más pesada), incluido el cruce cross-zona, que antes esperaba al
-    // año seleccionado en una etapa aparte.
-    // Paginadas y sin tragarse el error, igual que el panel: la analítica se usa
-    // para decidir, y una serie histórica incompleta miente igual que una vacía.
-    const [
-      competitionRows,
-      assignmentsByComp,
-      crossZoneRows,
-      referees,
-      zones,
-      approvals,
-    ] = await Promise.all([
-      // Mismo orden que getCompetitions (fecha y, de desempate, id).
-      fetchAllPagesOf<Record<string, unknown>>("competitions", (from, to) =>
-        supabase.from("competitions").select("*").order("fecha").order("id").range(from, to),
-      ),
-      cachedLoadAllAssignments(),
-      // Solo las plazas cubiertas desde otra zona, de todas las temporadas: son
-      // pocas, y los recuentos de abajo ya se limitan a los campeonatos del año
-      // seleccionado y visibles para el usuario, así que las demás no cuentan.
-      // Antes se releían TODAS las filas del año (en serie, en trozos) para
-      // quedarse con estas en memoria. `cross_zone` es BOOLEAN NOT NULL
-      // (migración 017): `.eq(true)` equivale al `=== true` de antes. El orden
-      // es la clave primaria: total, para que el paginado no repita ni salte.
-      fetchAllPagesOf<{ competition_id: unknown }>("roster_assignments", (from, to) =>
-        supabase
-          .from("roster_assignments")
-          .select("competition_id")
-          .eq("cross_zone", true)
-          .order("competition_id", { ascending: true })
-          .order("slot_key", { ascending: true })
-          .range(from, to),
-      ),
+    // Primero, las temporadas que hay: una fecha por campeonato. Con eso se
+    // decide qué ventana leer. Lo que no depende del año va en la misma tanda.
+    // Todo paginado y sin tragarse el error, igual que el panel: la analítica
+    // se usa para decidir, y una serie incompleta miente igual que una vacía.
+    const [dates, referees, zones] = await Promise.all([
+      loadCompetitionDates(user),
       fetchAllPagesOf<Record<string, unknown>>("referees", (from, to) =>
         supabase
           .from("referees")
@@ -340,39 +276,44 @@ export const analyticsService = {
           .range(from, to),
       ),
       getZones(),
-      // Sin `.eq("zona")`: la columna es texto libre con códigos anteriores a la
-      // migración 013, que no normalizó esta tabla. Se filtra abajo en memoria.
-      fetchAllPagesOf<Record<string, unknown>>("approval_proposals", (from, to) =>
-        supabase
-          .from("approval_proposals")
-          .select("status, submitted_at, zona")
-          .order("id", { ascending: true })
-          .range(from, to),
-      ),
     ]);
-    const { competitions, templateById } = loadVisibleCompetitionsWithTemplates(
-      user,
-      competitionRows,
-      assignmentsByComp,
-    );
     const years = Array.from(
-      new Set(competitions.map((c) => yearFromIso(c.fecha)).filter((y): y is number => y != null)),
+      new Set(dates.map(yearFromIso).filter((y): y is number => y != null)),
     ).sort((a, b) => a - b);
     // Año seleccionable por el usuario (query ?year=); si no es válido o no tiene
     // datos, cae al año natural más reciente con actividad.
     const selectedYear =
       requestedYear != null && years.includes(requestedYear)
         ? requestedYear
-        : years[years.length - 1] ?? new Date().getFullYear();
+        : years[years.length - 1] ?? currentSeasonYear();
+    // La cobertura de cada año sale de plantillas y asignaciones, que es lo que
+    // pesa: solo se leen las temporadas que enseña el histórico.
+    const history = historySeasons(years, selectedYear);
+    const selectedRange = seasonRange(selectedYear);
+    const [loaded, approvals] = await Promise.all([
+      history.length === 0
+        ? Promise.resolve([])
+        : loadSeasonCompetitions(user, seasonRange(history[0]!, history[history.length - 1]!)),
+      // Sin `.eq("zona")`: la columna es texto libre con códigos anteriores a la
+      // migración 013, que no normalizó esta tabla. Se filtra abajo en memoria.
+      fetchAllPagesOf<Record<string, unknown>>("approval_proposals", (from, to) =>
+        supabase
+          .from("approval_proposals")
+          .select("status, submitted_at, zona")
+          .gte("submitted_at", selectedRange.from)
+          .lt("submitted_at", selectedRange.before!)
+          .order("id", { ascending: true })
+          .range(from, to),
+      ),
+    ]);
+    const selected = loaded.filter((c) => yearFromIso(c.competition.fecha) === selectedYear);
     const yearAgg = new Map<number, { competitions: number; criticalCompetitions: number; requiredSlots: number; filledSlots: number; refereeIds: Set<string> }>();
     const zoneAgg = new Map<string, { competitions: number; criticalCompetitions: number; requiredSlots: number; filledSlots: number; refereeIds: Set<string> }>();
     const topRefAgg = new Map<string, { competitionIds: Set<string>; slots: number }>();
 
-    for (const c of competitions) {
+    for (const { competition: c, template: tpl, assignments } of loaded) {
       const year = yearFromIso(c.fecha);
       if (year == null) continue;
-      const tpl = templateById.get(c.id) ?? [];
-      const assignments = assignmentsByComp.get(c.id) ?? {};
       const stats = rosterAnalyticsStats(tpl, assignments, c.requeridos);
       const y = yearAgg.get(year) ?? { competitions: 0, criticalCompetitions: 0, requiredSlots: 0, filledSlots: 0, refereeIds: new Set<string>() };
       y.competitions += 1;
@@ -436,30 +377,17 @@ export const analyticsService = {
     const rejectionRate = reviewed > 0 ? Math.round((rejected / reviewed) * 100) : null;
     const yearlyHistory = [...yearAgg.entries()].sort((a, b) => a[0] - b[0]).map(([year, agg]) => ({ year, competitions: agg.competitions, criticalCompetitions: agg.criticalCompetitions, requiredSlots: agg.requiredSlots, filledSlots: agg.filledSlots, uniqueAssignedReferees: agg.refereeIds.size }));
     const selectedYearAgg = yearAgg.get(selectedYear);
-    // Paginado (ver arriba): el cruce cross-zona se leía con un `.in()` suelto,
-    // así que un año con muchos campeonatos perdía asignaciones y el mapa de
-    // cruces salía corto.
-    const crossZoneByComp = new Map<string, number>();
-    for (const row of crossZoneRows) {
-      const id = String(row.competition_id);
-      crossZoneByComp.set(id, (crossZoneByComp.get(id) ?? 0) + 1);
-    }
     const crossZoneByZone = new Map<string, number>();
-    for (const c of competitions) {
-      if (yearFromIso(c.fecha) !== selectedYear || !c.zona) continue;
-      const zoneCode = resolveZoneCode(c.zona);
-      if (!zoneCode) continue;
-      const count = crossZoneByComp.get(c.id) ?? 0;
-      if (count > 0) crossZoneByZone.set(zoneCode, (crossZoneByZone.get(zoneCode) ?? 0) + count);
-    }
-    // Total sobre TODAS las competiciones del año (incluidas las sin zona
-    // resoluble): antes el numerador las excluía y el denominador no.
+    // El total incluye los campeonatos sin zona resoluble, como el denominador.
     let totalCrossZoneSlots = 0;
-    for (const c of competitions) {
-      if (yearFromIso(c.fecha) !== selectedYear) continue;
-      totalCrossZoneSlots += crossZoneByComp.get(c.id) ?? 0;
+    for (const { competition: c, crossZoneSlots } of selected) {
+      totalCrossZoneSlots += crossZoneSlots;
+      const zoneCode = c.zona ? resolveZoneCode(c.zona) : undefined;
+      if (!zoneCode || crossZoneSlots === 0) continue;
+      crossZoneByZone.set(zoneCode, (crossZoneByZone.get(zoneCode) ?? 0) + crossZoneSlots);
     }
     const filledForYear = selectedYearAgg?.filledSlots ?? 0;
+    const competitions = selected.map((c) => c.competition);
     const analytics: AnalyticsPayload = {
       availableYears: years,
       selectedYear,
@@ -467,7 +395,7 @@ export const analyticsService = {
       activityByZone: activityByZone.map((z) => ({ ...z, crossZoneSlots: crossZoneByZone.get(z.zona) ?? 0 })),
       topReferees,
       rejectionRate,
-      criticalEvents: competitions.filter((c) => c.estado === "Crítico" && yearFromIso(c.fecha) === selectedYear),
+      criticalEvents: competitions.filter((c) => c.estado === "Crítico"),
       crossZoneSummary: { totalCrossZoneSlots, pctOfFilledSlots: filledForYear > 0 ? Math.round((totalCrossZoneSlots / filledForYear) * 100) : 0 },
       totals: {
         competitions: selectedYearAgg?.competitions ?? 0,

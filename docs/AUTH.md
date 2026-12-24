@@ -19,6 +19,8 @@
 | Cambiar la propia | `POST /auth/change-password` | Cualquier rol autenticado | Exige la contraseña actual |
 | Reset de otro usuario | `POST /admin/users/:id/password` | `canManageUsers` | Solo `super_admin` resetea a otro `super_admin` |
 
+**Contraseñas filtradas**: toda contraseña elegida por una persona (cambio propio, reset, alta de cuenta y canje del código de juez) se comprueba en el servidor contra [Pwned Passwords](https://haveibeenpwned.com/Passwords) (`src/lib/security/pwned-passwords.ts`); si consta, responde 400 y no se guarda. Solo salen 5 caracteres de su SHA-1, nunca la contraseña. Es gratis y sin clave, y sustituye al «Leaked Password Protection» de Supabase, que exige el plan Pro. Si el servicio falla o tarda más de 2,5 s, la contraseña se acepta y queda `[pwned-passwords]` en el log. No revisa las contraseñas que ya existían.
+
 ## Roles
 
 | Rol | Permisos |
@@ -79,7 +81,6 @@ Servidor restringe:
 - El primer usuario de la base nace `super_admin`; los demás que se registren por su cuenta nacen **inactivos** como `solo_ver` (migración `038`: la bandera `invited` de los metadatos, que escribe el propio usuario, ya no activa la cuenta). Las cuentas reales se dan de alta desde `/admin/users`, que crea el perfil activo con su rol y zona.
 - En producción desactivar signup público desde Supabase Auth.
 - **Acceso a datos:** el cliente del navegador (clave anónima) solo se usa para auth y para leer/suscribirse a `app_sync_state`. Todo el resto de datos se lee/escribe desde el servidor con `service_role` (ignora RLS) + RBAC propio. El esquema está bloqueado por RLS "sin políticas" (ver [`DATABASE.md`](./DATABASE.md#rls); endurecido en migración 033).
-- **Pendiente de seguridad** (toggle manual del panel, no es código): activar **Leaked Password Protection** (HaveIBeenPwned) en Supabase Auth.
 
 **Producción:** [https://aep-tarima.vercel.app](https://aep-tarima.vercel.app) · v2.4 · Site URL y redirect URLs deben apuntar a este dominio Vercel.
 

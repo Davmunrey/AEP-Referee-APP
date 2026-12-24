@@ -181,7 +181,7 @@ describe("el hub deja de esconder el dinero ya calculado", () => {
       // Este espera km: su importe está calculado pero no es exportable.
       ["c2", summary({ ready: false, grandTotal: 0, provisionalTotal: 185.5 })],
     ]);
-    const hub = buildHubSummary([comp("c1", "2026-03-01"), comp("c2", "2026-02-01")], summaries);
+    const hub = buildHubSummary([comp("c1", "2026-03-01"), comp("c2", "2026-02-01")], summaries, { season: 2026, currentSeason: 2026, includesUpcoming: false, seasons: [] });
 
     expect(hub.confirmedTotal).toBe(300);
     expect(hub.provisionalTotal).toBe(485.5);
@@ -196,7 +196,7 @@ describe("el hub deja de esconder el dinero ya calculado", () => {
       ["c1", summary({ ready: true, grandTotal: 0.1, provisionalTotal: 0.1 })],
       ["c2", summary({ ready: true, grandTotal: 0.2, provisionalTotal: 0.2 })],
     ]);
-    const hub = buildHubSummary([comp("c1", "2026-03-01"), comp("c2", "2026-02-01")], summaries);
+    const hub = buildHubSummary([comp("c1", "2026-03-01"), comp("c2", "2026-02-01")], summaries, { season: 2026, currentSeason: 2026, includesUpcoming: false, seasons: [] });
     expect(hub.confirmedTotal).toBe(0.3);
   });
 });

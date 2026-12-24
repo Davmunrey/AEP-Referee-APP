@@ -7,6 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { isSessionUser, requireApiUser } from "@/lib/api/auth";
 import { jsonError, jsonOk, jsonServerError } from "@/lib/api/route-utils";
+import { isLeakedPassword, LEAKED_PASSWORD_MESSAGE } from "@/lib/security/pwned-passwords";
 import { recordAccessChange } from "@/server/services/admin-audit";
 
 interface RouteContext {
@@ -47,6 +48,8 @@ export async function POST(request: Request, context: RouteContext) {
   if (!canAdministerUserWithRole(user, target.role as string)) {
     return jsonError(restrictedRoleMessage(String(target.role ?? "")), 403);
   }
+
+  if (await isLeakedPassword(password)) return jsonError(LEAKED_PASSWORD_MESSAGE, 400);
 
   const { error } = await admin.auth.admin.updateUserById(id, { password });
   if (error) {
