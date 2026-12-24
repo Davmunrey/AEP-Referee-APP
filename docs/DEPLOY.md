@@ -47,6 +47,7 @@ Copiar y adaptar:
 | `OSM_USER_AGENT` | Production (recomendado) | Identificación para Nominatim/OSRM |
 | `NOMINATIM_URL` | Opcional | Geocoding OSM |
 | `OSRM_URL` | Opcional | Rutas OSM |
+| `CRON_SECRET` | Opcional | Si existe, `/api/v1/cron/revision` (revisión diaria, 08:00 UTC, en `vercel.json`) la exige. Vercel la envía sola |
 | `SUPABASE_ACCESS_TOKEN` | Opcional | Script `npm run supabase:email-branding` |
 
 Variables solo CI (GitHub Secrets, no Vercel):

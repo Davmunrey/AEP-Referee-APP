@@ -258,14 +258,14 @@ export interface CurrentUser {
   rol: string;
   iniciales: string;
   email: string;
+  /** Su ficha del censo (`referees.id`): los jueces, y el personal de gestión que también arbitra. */
+  refereeId?: string;
 }
 
 export interface SessionUser extends CurrentUser {
   id: string;
   role: UserRole;
   zona?: string;
-  /** Solo en sesiones de juez: su ficha del censo (`referees.id`). */
-  refereeId?: string;
 }
 
 export interface AppMeta {

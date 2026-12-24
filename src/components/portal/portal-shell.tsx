@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { CalendarCheck, Home, LogOut, Megaphone, UserRound } from "lucide-react";
+import { CalendarCheck, Home, LayoutDashboard, LogOut, Megaphone, UserRound } from "lucide-react";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import type { BandejaNotificaciones } from "@/lib/notificaciones";
 import { cn } from "@/lib/utils";
@@ -24,11 +24,14 @@ export function PortalShell({
   nombre,
   iniciales,
   notificaciones,
+  conPanel = false,
   children,
 }: {
   nombre: string;
   iniciales: string;
   notificaciones: BandejaNotificaciones;
+  /** También es personal de gestión: puede volver al panel. */
+  conPanel?: boolean;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -59,6 +62,16 @@ export function PortalShell({
             >
               {iniciales}
             </span>
+            {conPanel && (
+              <Link
+                href="/"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground hover:bg-surface-hover hover:text-foreground focus-ring"
+              >
+                <LayoutDashboard className="h-4 w-4" aria-hidden="true" />
+                <span className="hidden sm:inline">Panel de gestión</span>
+                <span className="sr-only sm:hidden">Ir al panel de gestión</span>
+              </Link>
+            )}
             <button
               type="button"
               onClick={signOut}

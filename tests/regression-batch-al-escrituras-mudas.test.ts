@@ -1,13 +1,15 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 type QueryResult = { data: unknown; error: { code?: string; message: string } | null };
 type Call = { table: string; op: string };
 
 let respond: (ctx: Call, nth: number) => QueryResult;
 let calls: Call[];
+let rpc: Mock<(...args: unknown[]) => Promise<{ data: unknown; error: unknown }>>;
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
+    rpc: (...args: unknown[]) => rpc(...args),
     from: (table: string) => {
       const state: Call = { table, op: "select" };
       const finish = () => {
@@ -72,54 +74,42 @@ beforeEach(() => {
   calls = [];
 });
 
-describe("aprobar cuando el campeonato no llega a marcarse", () => {
-  it("lo dice en vez de responder que todo fue bien", async () => {
-    // Antes: la propuesta quedaba aprobada y el acta guardada, pero el
-    // campeonato seguía en «Propuesta enviada» e «Incompleto» sin aviso — y
-    // reintentar la revisión ya no sirve, porque no está pendiente.
-    respond = ({ table, op }) => {
-      if (table === "approval_proposals" && op === "select") {
-        return { data: PROPOSAL, error: null };
-      }
-      if (table === "approval_proposals" && op === "update") {
-        return { data: [{ id: "apr-1" }], error: null };
-      }
+describe("revisar una propuesta es una sola operación en la base (049)", () => {
+  beforeEach(() => {
+    respond = ({ table }) => {
+      if (table === "approval_proposals") return { data: PROPOSAL, error: null };
       if (table === "referees") return { data: [{ id: "j001" }], error: null };
-      if (table === "roster_assignments") return { data: [], error: null };
-      if (table === "competitions" && op === "update") {
-        return { data: null, error: { message: "deadlock detected" } };
-      }
       return { data: [], error: null };
     };
-
-    await expect(
-      rosterService.reviewApproval("apr-1", true, "Ana", undefined, getComp),
-    ).rejects.toThrow(/no llegó a marcarse/);
-    // Se ha reintentado una vez antes de rendirse.
-    expect(calls.filter((c) => c.table === "competitions" && c.op === "update")).toHaveLength(2);
   });
+  const escrituras = () =>
+    calls.filter((c) => c.op !== "select" && ["roster_assignments", "competitions", "approval_proposals"].includes(c.table));
 
-  it("un fallo pasajero se resuelve con el reintento", async () => {
-    respond = ({ table, op }, nth) => {
-      if (table === "approval_proposals" && op === "select") {
-        return { data: PROPOSAL, error: null };
-      }
-      if (table === "approval_proposals" && op === "update") {
-        return { data: [{ id: "apr-1" }], error: null };
-      }
-      if (table === "referees") return { data: [{ id: "j001" }], error: null };
-      if (table === "roster_assignments") return { data: [], error: null };
-      if (table === "competitions" && op === "update") {
-        return nth === 1
-          ? { data: null, error: { message: "deadlock detected" } }
-          : { data: null, error: null };
-      }
-      return { data: [], error: null };
-    };
-
+  it("aprueba con la función y no escribe nada por su cuenta", async () => {
+    rpc = vi.fn(async () => ({ data: true, error: null }));
     await expect(
       rosterService.reviewApproval("apr-1", true, "Ana", undefined, getComp),
     ).resolves.toMatchObject({ id: "apr-1" });
-    expect(calls.filter((c) => c.table === "competitions" && c.op === "update")).toHaveLength(2);
+    expect(rpc).toHaveBeenCalledWith("revisar_propuesta_de_tarima", {
+      p_id: "apr-1", p_aprobar: true, p_revisor: "Ana", p_revisor_id: null, p_comentario: null,
+      p_competition_id: "c1", p_asignaciones: { S1_central_0: "j001" },
+    });
+    expect(escrituras()).toEqual([]);
+  });
+
+  it("si falla, dice que no ha cambiado nada y no deja actividad", async () => {
+    rpc = vi.fn(async () => ({ data: null, error: { message: "deadlock detected" } }));
+    await expect(
+      rosterService.reviewApproval("apr-1", true, "Ana", undefined, getComp),
+    ).rejects.toThrow(/sigue pendiente y la tarima está como estaba/);
+    expect(calls.some((c) => c.op === "insert")).toBe(false);
+  });
+
+  it("si otro revisor llegó antes, no hay resultado ni actividad", async () => {
+    rpc = vi.fn(async () => ({ data: false, error: null }));
+    await expect(
+      rosterService.reviewApproval("apr-1", true, "Ana", undefined, getComp),
+    ).resolves.toBeUndefined();
+    expect(calls.some((c) => c.op === "insert")).toBe(false);
   });
 });

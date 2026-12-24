@@ -59,6 +59,9 @@ const publicApi = new Set([
   // El juez canjea su código y crea su contraseña: pública, con límite por
   // e-mail y por IP, y el código se anula tras varios intentos fallidos.
   "src/app/api/v1/auth/judge-code/route.ts",
+  // El cron diario de Vercel llega sin sesión. No recibe ni devuelve datos; se
+  // protege con CRON_SECRET y, sin él, con un límite compartido.
+  "src/app/api/v1/cron/revision/route.ts",
 ]);
 
 // Rutas self-service: EXIGEN sesión (sujetas a API-01) pero no llevan guard

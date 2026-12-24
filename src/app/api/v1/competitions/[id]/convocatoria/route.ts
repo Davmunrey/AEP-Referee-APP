@@ -4,7 +4,14 @@ import { assertCompetitionInUserZone } from "@/lib/api/referee-scope";
 import { jsonError, jsonOk, jsonRouteError, readOrError } from "@/lib/api/route-utils";
 import { canEditRoster } from "@/lib/auth/session";
 import { dataService } from "@/server/services";
-import { abrirAOtrasZonas, actualizarConvocatoria, crearConvocatoria, getConvocatoriaDeCampeonato } from "@/server/convocatorias";
+import { afterResponse } from "@/lib/after-response";
+import {
+  abrirAOtrasZonas,
+  actualizarConvocatoria,
+  crearConvocatoria,
+  getConvocatoriaDeCampeonato,
+  notificarCambioDeConvocatoria,
+} from "@/server/convocatorias";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -82,6 +89,8 @@ export async function PATCH(req: Request, { params }: Ctx) {
     let convocatoria = current;
     if (Object.values(patch).some((v) => v !== undefined)) {
       convocatoria = await actualizarConvocatoria(current, data.competition, data.roster.template, patch);
+      const cambiada = convocatoria;
+      afterResponse(() => notificarCambioDeConvocatoria(current, cambiada, data.competition));
     }
     if (zonasExtra) convocatoria = await abrirAOtrasZonas(user, convocatoria, data.competition, zonasExtra);
     return jsonOk({ convocatoria, inscripciones: await dataService.listInscripciones(convocatoria.id) });

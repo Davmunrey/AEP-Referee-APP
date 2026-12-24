@@ -18,7 +18,7 @@ import {
   pushHistory,
 } from "./supabase-helpers";
 
-import { markCompetitionReviewed, startRead } from "./supabase-roster-shared";
+import { startRead } from "./supabase-roster-shared";
 
 /** Tarima: borrador, envío a aprobación, revisión del Comité, imprevistos y liquidaciones pagadas. Se compone en `rosterService` (supabase-roster.ts). */
 export const rosterAprobacionService = {
@@ -306,118 +306,26 @@ export const rosterAprobacionService = {
       }
     }
 
-    const now = new Date().toISOString();
-    const status = approve ? "aprobado" : "rechazado";
-    const reviewerIdCol = (await hasApprovalSubmitterColumns())
-      ? { reviewed_by_id: reviewerId ?? null }
-      : {};
-    // Guard condicional contra doble revisión concurrente: el UPDATE solo gana
-    // si la propuesta sigue "pendiente"; si otro revisor llegó antes, no se
-    // reescribe el roster ni se duplica la actividad.
-    const { data: claimed, error: claimError } = await supabase
-      .from("approval_proposals")
-      .update({ status, reviewed_by: reviewer, reviewed_at: now, comment: comment ?? null, ...reviewerIdCol })
-      .eq("id", id)
-      .eq("status", "pendiente")
-      .select("id");
-    // Cero filas aquí sí significa «otro revisor llegó antes». Un error, no: la
-    // ruta lo contaba igual, y el revisor se quedaba creyendo que alguien se le
-    // había adelantado cuando lo que había pasado es que no se escribió nada.
-    if (claimError) {
-      console.error("[roster.reviewApproval.reclamar]", id, claimError.message);
-      throw new UserFacingServiceError(
-        "No se pudo registrar la revisión. No se ha cambiado nada; vuelve a intentarlo.",
-        409,
+    // Todo en una transacción (migración 049): o se cierra la propuesta, se
+    // guarda la tarima y se marca el campeonato, o no cambia nada.
+    const { data: revisada, error: revisarError } = await supabase.rpc("revisar_propuesta_de_tarima", {
+      p_id: id,
+      p_aprobar: approve,
+      p_revisor: reviewer,
+      p_revisor_id: reviewerId ?? null,
+      p_comentario: comment ?? null,
+      p_competition_id: comp ? proposalCompetitionId : null,
+      p_asignaciones: assignments,
+    });
+    if (revisarError) {
+      console.error("[roster.reviewApproval.revisar]", id, revisarError.message);
+      throw new ApprovalReviewError(
+        "No se pudo guardar la revisión. La propuesta sigue pendiente y la tarima está como estaba; inténtalo de nuevo en un minuto.",
       );
     }
-    if (!claimed || claimed.length === 0) return undefined;
+    // `false` sí significa «otro revisor llegó antes».
+    if (!revisada) return undefined;
 
-    if (comp) {
-      if (approve) {
-        // Conserva flags (*, ↑↓) y cross-zona de las filas vivas al re-insertar
-        // la propuesta aprobada; antes se perdían y el acta salía sin marcas.
-        const { data: liveRows, error: liveError } = await supabase
-          .from("roster_assignments")
-          .select("slot_key, referee_id, flags, cross_zone, cross_zone_reason")
-          .eq("competition_id", proposalCompetitionId);
-        // Esta lectura es la copia de seguridad del borrado que viene justo
-        // después: si falla y se sigue adelante, no hay nada que restaurar si
-        // el insert se tuerce, y de paso el acta pierde flags y cross-zona.
-        if (liveError) throw new Error(`roster_assignments: ${liveError.message}`);
-        const liveBySlot = new Map(
-          (liveRows ?? []).map((r) => [String(r.slot_key), r as Record<string, unknown>]),
-        );
-        const { error: clearError } = await supabase
-          .from("roster_assignments")
-          .delete()
-          .eq("competition_id", proposalCompetitionId);
-        // Si el borrado falla, el insert siguiente chocaría con la clave
-        // primaria y el «rollback» duplicaría filas. Mejor parar aquí.
-        if (clearError) throw new Error(`roster_assignments: ${clearError.message}`);
-        const rows = Object.entries(assignments).map(([slot_key, referee_id]) => {
-          const live = liveBySlot.get(slot_key);
-          return {
-            competition_id: proposalCompetitionId,
-            slot_key,
-            referee_id,
-            flags: live?.flags ?? {},
-            cross_zone: live?.cross_zone ?? false,
-            cross_zone_reason: live?.cross_zone_reason ?? null,
-          };
-        });
-        if (rows.length) {
-          const { error: insertError } = await supabase.from("roster_assignments").insert(rows);
-          if (insertError) {
-            // El delete ya vació las filas: restauramos exactamente lo que había
-            // y revertimos la propuesta a "pendiente" para no dejar un acta vacía
-            // marcada como aprobada. No marcamos la competición como Aprobado.
-            // El «rollback» también puede fallar, y hasta ahora se daba por
-            // hecho que salía bien: el mensaje prometía una tarima intacta y
-            // una propuesta pendiente sin comprobar ni una cosa ni la otra.
-            const problemas: string[] = [];
-            if (liveRows && liveRows.length) {
-              const { error: restoreError } = await supabase.from("roster_assignments").insert(
-                liveRows.map((r) => ({
-                  competition_id: proposalCompetitionId,
-                  slot_key: r.slot_key,
-                  referee_id: r.referee_id,
-                  flags: r.flags ?? {},
-                  cross_zone: r.cross_zone ?? false,
-                  cross_zone_reason: r.cross_zone_reason ?? null,
-                })),
-              );
-              if (restoreError) {
-                problemas.push(
-                  "tampoco se pudieron restaurar las asignaciones anteriores, así que la tarima ha quedado vacía",
-                );
-              }
-            }
-            const resetReviewer = Object.fromEntries(
-              Object.keys(reviewerIdCol).map((k) => [k, null]),
-            );
-            const { error: resetError } = await supabase
-              .from("approval_proposals")
-              .update({ status: "pendiente", reviewed_by: null, reviewed_at: null, comment: null, ...resetReviewer })
-              .eq("id", id);
-            if (resetError) {
-              problemas.push("la propuesta se ha quedado marcada como aprobada");
-            }
-            throw new ApprovalReviewError(
-              problemas.length === 0
-                ? "No se pudo guardar el acta aprobada; la propuesta sigue pendiente y la tarima se ha dejado como estaba. Inténtalo de nuevo."
-                : `No se pudo guardar el acta aprobada y ${problemas.join(", y ")}. Revisa la tarima antes de volver a enviarla.`,
-            );
-          }
-        }
-        await markCompetitionReviewed(proposalCompetitionId, {
-          aprobacion: "Aprobado",
-          estado: "Completo",
-          confirmados: Object.values(assignments).filter(Boolean).length,
-        });
-      } else {
-        await markCompetitionReviewed(proposalCompetitionId, { aprobacion: "Rechazado" });
-      }
-    }
     await pushActivity({
       tipo: approve ? "aprobacion" : "rechazo",
       actor: reviewer,
@@ -429,7 +337,7 @@ export const rosterAprobacionService = {
     // que es donde lo busca quien tiene que corregirla.
     await pushHistory({
       competitionId: proposalCompetitionId,
-      at: now,
+      at: new Date().toISOString(),
       actor: reviewer,
       action: approve ? "Propuesta aprobada" : "Propuesta rechazada",
       detail: comment?.trim() || undefined,

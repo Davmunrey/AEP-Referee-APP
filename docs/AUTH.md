@@ -38,7 +38,7 @@
 - **Código de acceso** (`judge_access_codes`, migración `045`): 8 símbolos sin ambigüedades (`K7QM-4TZP`), uno vivo por juez, guardado como SHA-256 ligado a la ficha, caduca a los 14 días, un solo uso y se anula tras 5 intentos fallidos. El delegado lo ve una vez y se lo pasa al juez (WhatsApp, en mano); el mensaje para copiar lleva el enlace `/sign-in?codigo=1`.
 - El juez canjea el código en **Soy juez › Tengo un código** (`POST /auth/judge-code`, pública, con límite por e-mail y por IP): e-mail del censo + código + contraseña nueva. Después entra con e-mail y contraseña como cualquier cuenta y la cambia desde «Mi ficha». Si la olvida, su delegado le da un código nuevo.
 - **Pedir acceso** (`POST /auth/judge-access`, pública): el juez sin código escribe su e-mail y llega un aviso a la campana de su delegado de zona (o de la gestión nacional). Responde siempre lo mismo y después de contestar, para no revelar quién es juez.
-- `getSession()` es la sesión **de gestión** y devuelve `null` para un juez: las páginas del panel y `requireApiUser` lo dejan fuera sin comprobarlo una a una. El portal usa `getJudgeSession()`. Un juez que abre una página del panel va a `/portal` (`redirectSinAcceso`).
+- `getSession()` es la sesión **de gestión** y devuelve `null` para un juez: las páginas del panel y `requireApiUser` lo dejan fuera sin comprobarlo una a una. El portal usa `getJudgeSession()`. Quien es de gestión y además tiene ficha enlazada por su e-mail obtiene las dos: en el panel conserva su rol y su zona, y en el portal solo es juez. Un juez que abre una página del panel va a `/portal` (`redirectSinAcceso`).
 - Las cuentas de juez no aparecen en `/admin/users` ni se pueden editar desde ahí (`canAdministerUserWithRole`): se gestionan desde la ficha del juez. Retirar el acceso desactiva el perfil y corta la sesión en la siguiente petición.
 
 ## Guards
@@ -46,7 +46,7 @@
 | Guard | Uso |
 |---|---|
 | `requireApiUser` | Toda API privada de gestión (403 para el rol `juez`) |
-| `requireJudgeUser` | API del portal del juez (solo `juez` con ficha enlazada) |
+| `requireJudgeUser` | API del portal del juez (`juez`, o cuenta de gestión, con ficha enlazada; actúa siempre como juez) |
 | `canEditRoster` | Campeonatos/tarima |
 | `canApprove` | Aprobaciones |
 | `canManageUsers` | Usuarios |

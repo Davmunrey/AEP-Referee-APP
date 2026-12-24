@@ -116,7 +116,7 @@ vi.mock("@/lib/security/pwned-passwords", async (original) => ({
   isLeakedPassword: (password: string) => isLeakedPassword(password),
 }));
 
-const { issueAccessCodes, redeemAccessCode, requestJudgeAccess, revokeJudgeAccess, getJudgeAccessStatuses } =
+const { issueAccessCodes, syncJudgeLoginEmail, redeemAccessCode, requestJudgeAccess, revokeJudgeAccess, getJudgeAccessStatuses } =
   await import("@/server/services/judge-accounts");
 
 const ficha = (patch: Partial<Referee> = {}): Referee => ({
@@ -156,12 +156,46 @@ describe("dar acceso (Supabase)", () => {
     expect(String(stored.code_hash)).toMatch(/^[0-9a-f]{64}$/);
   });
 
-  it("no toca una cuenta de gestión que ya use ese e-mail", async () => {
-    tables.profiles = [{ id: "staff", email: "ana@aep.test", role: "delegado_zona", activo: true }];
+  it("un delegado que también es juez entra con su cuenta: se enlaza sin tocarla", async () => {
+    const staff = { id: "staff", email: "ana@aep.test", role: "delegado_zona", activo: true };
+    tables.profiles = [{ ...staff }];
     const [r] = await issueAccessCodes([ficha()]);
-    expect(r!.outcome).toBe("email-en-uso");
+    expect(r!.outcome).toBe("cuenta-de-gestion");
     expect(r!.code).toBeUndefined();
     expect(created).toEqual([]);
+    expect(tables.profiles).toEqual([staff]);
+    expect(tables.referees![0]!.user_id).toBe("staff");
+    expect((await getJudgeAccessStatuses([fichaActual()])).statuses).toEqual({ [ficha().id]: "cuenta-de-gestion" });
+    // Repetirlo no cambia nada.
+    expect((await issueAccessCodes([fichaActual()]))[0]!.outcome).toBe("cuenta-de-gestion");
+  });
+
+  it("cambiar el e-mail de su ficha no toca su cuenta de gestión, y la suelta de la ficha", async () => {
+    tables.profiles = [{ id: "staff", email: "ana@aep.test", role: "delegado_zona", activo: true }];
+    authEmails.staff = "ana@aep.test";
+    await issueAccessCodes([ficha()]);
+    await syncJudgeLoginEmail({ userId: "staff", email: "ANA@aep.test" });
+    expect(tables.referees![0]!.user_id).toBe("staff");
+    await syncJudgeLoginEmail({ userId: "staff", email: "otra@aep.test" });
+    expect(tables.referees![0]!.user_id).toBeNull();
+    expect(authEmails.staff).toBe("ana@aep.test");
+    expect(tables.profiles[0]!.email).toBe("ana@aep.test");
+  });
+
+  it("retirarle el portal lo desenlaza y le deja la cuenta de gestión", async () => {
+    tables.profiles = [{ id: "staff", email: "ana@aep.test", role: "delegado_zona", activo: true }];
+    await issueAccessCodes([ficha()]);
+    expect(await revokeJudgeAccess(fichaActual())).toBe(true);
+    expect(tables.referees![0]!.user_id).toBeNull();
+    expect(tables.profiles[0]!.activo).toBe(true);
+  });
+
+  it("no enlaza con una cuenta desactivada ni con la de otro juez", async () => {
+    for (const [role, activo, outcome] of [["delegado_zona", false, "gestion-desactivada"], ["juez", true, "email-en-uso"]]) {
+      tables.profiles = [{ id: "otra", email: "ana@aep.test", role, activo }];
+      expect((await issueAccessCodes([ficha()]))[0]!.outcome).toBe(outcome);
+      expect(tables.referees![0]!.user_id ?? null).toBeNull();
+    }
   });
 
   it("con cuenta, un código nuevo sustituye al anterior sin crear otra cuenta", async () => {

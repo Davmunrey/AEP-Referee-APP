@@ -15,6 +15,7 @@ let inserted: { table: string; row: Record<string, unknown> }[];
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
+    rpc: async () => ({ data: true, error: null }),
     from: (table: string) => {
       const state = { table, op: "select", range: undefined as [number, number] | undefined };
       const finish = () => {

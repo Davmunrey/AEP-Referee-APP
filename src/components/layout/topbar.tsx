@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
-import { Check, ChevronRight, KeyRound, LogOut, Menu, Monitor, Moon, Search, Sun } from "lucide-react";
+import { CalendarCheck, Check, ChevronRight, KeyRound, LogOut, Menu, Monitor, Moon, Search, Sun } from "lucide-react";
 import {
   THEME_OPTIONS,
   readThemePreference,
@@ -169,6 +169,12 @@ export function TopBar({
               <span className="block text-2xs text-subtle-muted">{currentUser.rol}</span>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
+            {currentUser.refereeId && (
+              <DropdownMenuItem className="gap-2" onSelect={() => router.push("/portal")}>
+                <CalendarCheck className="h-3.5 w-3.5" />
+                Mi portal de juez
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem className="gap-2" onSelect={() => setPwdOpen(true)}>
               <KeyRound className="h-3.5 w-3.5" />
               Cambiar contraseña

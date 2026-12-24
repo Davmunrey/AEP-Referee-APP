@@ -207,7 +207,7 @@ describe("sesión del portal: la ficha llega con el perfil", () => {
     expect(await getJudgeSession()).toBeNull();
   });
 
-  it("al personal de gestión no se le pega ficha ni zona del censo", async () => {
+  it("un delegado que también es juez conserva su rol y su zona, y dentro del portal es solo juez", async () => {
     profile = {
       ...juez,
       role: "delegado_zona",
@@ -217,8 +217,15 @@ describe("sesión del portal: la ficha llega con el perfil", () => {
     };
     const s = await getSession();
     expect(s).toMatchObject({ role: "delegado_zona", zona: "ANDALUCIA" });
-    expect(s?.refereeId).toBeUndefined();
+    expect(s?.refereeId).toBe("r-7");
+    fallbackReferee = { id: "r-7", zona: "CENTRO" };
+    expect(await getJudgeSession()).toMatchObject({ role: "juez", refereeId: "r-7", zona: "CENTRO" });
+
+    // Sin ficha enlazada no hay portal, y no se pregunta otra vez.
+    profile = { ...profile, referees: [] };
+    consultas = [];
     expect(await getJudgeSession()).toBeNull();
+    expect(consultas.map((c) => c.table)).toEqual(["profiles"]);
   });
 
   it("un juez no entra en la gestión aunque tenga ficha", async () => {

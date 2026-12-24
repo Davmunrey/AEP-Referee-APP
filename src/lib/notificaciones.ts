@@ -3,6 +3,8 @@
 export type NotificacionTipo =
   | "convocatoria-nueva"
   | "convocatoria-cierra"
+  /** Se cancela o cambia algo que afecta a quien ya se apuntó. */
+  | "convocatoria-cambio"
   | "zona-solicitada"
   | "zona-resuelta"
   | "designacion"
@@ -11,6 +13,10 @@ export type NotificacionTipo =
   | "designacion-retirada"
   /** Cambió la fecha o la sede de un campeonato con la tarima aprobada. */
   | "designacion-cambio"
+  /** Se apuntó y la tarima aprobada no cuenta con él. */
+  | "no-seleccionado"
+  /** Respuesta a la propuesta de tarima que envió el delegado. */
+  | "propuesta-revisada"
   /** Se sanciona a un juez que está en la tarima de un campeonato próximo. */
   | "designado-sancionado"
   /** Un juez pide acceso al portal desde la pantalla de acceso. */
