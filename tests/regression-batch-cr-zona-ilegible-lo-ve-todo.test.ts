@@ -38,6 +38,7 @@ function q(tabla: string): Record<string, unknown> {
       return self;
     },
     gte: () => self,
+    lte: () => self,
     lt: () => self,
     order: () => self,
     limit: () => self,

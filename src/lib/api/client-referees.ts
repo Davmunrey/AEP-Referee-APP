@@ -54,7 +54,7 @@ export const refereeApi = {
       notas?: string;
     },
   ) =>
-    request<RefereeSanction>(`/referees/${refereeId}/sanctions`, {
+    request<RefereeSanction & { tarimasAfectadas: string[] | null }>(`/referees/${refereeId}/sanctions`, {
       method: "POST",
       body: JSON.stringify(body),
     }),

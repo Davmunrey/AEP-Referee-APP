@@ -32,7 +32,7 @@ vi.mock("@/lib/supabase/admin", () => ({
       const q = {
         select: () => q,
         update: (p: Record<string, unknown>) => ((state.op = "update"), (state.payload = p), q),
-        eq: () => q, in: () => q, gte: () => q, lt: () => q, order: () => q, limit: () => q,
+        eq: () => q, in: () => q, gte: () => q, lte: () => q, is: () => q, lt: () => q, order: () => q, limit: () => q,
         single: async () => finish(),
         maybeSingle: async () => finish(),
         then: (resolve: (r: unknown) => unknown) => Promise.resolve(finish()).then(resolve),

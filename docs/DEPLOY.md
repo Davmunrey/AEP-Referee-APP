@@ -110,7 +110,7 @@ El autocompletado de direcciones usa **Photon** (`photon.komoot.io`), la geoloca
 
 ## Copias de seguridad y restauración
 
-El workflow **Backup** (cada noche a las 03:17 UTC, y a mano con *Run workflow*) genera dos copias, las cifra con AES-256 y las sube como artefacto (90 días):
+El workflow **Backup** (solo a mano, con *Run workflow*, y con el secret `BACKUP_PASSPHRASE` configurado) genera dos copias, las cifra con AES-256 y las sube como artefacto (90 días):
 
 | Fichero | Qué contiene | Para qué |
 |---|---|---|

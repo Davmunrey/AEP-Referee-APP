@@ -44,8 +44,8 @@ describe("sanciones a caballo de la medianoche española", () => {
   it("una sanción que termina hoy sigue activa hasta acabar el día español", () => {
     vi.useFakeTimers();
     vi.setSystemTime(MEDIANOCHE_MADRID);
-    expect(isSanctionActive({ status: "activa", fechaFin: "2026-07-01" })).toBe(true);
-    expect(isSanctionActive({ status: "activa", fechaFin: "2026-06-30" })).toBe(false);
+    expect(isSanctionActive({ status: "activa", fechaInicio: "2026-06-01", fechaFin: "2026-07-01" })).toBe(true);
+    expect(isSanctionActive({ status: "activa", fechaInicio: "2026-06-01", fechaFin: "2026-06-30" })).toBe(false);
   });
 
   it("la fecha de fin del preset cuenta días naturales desde el inicio", () => {

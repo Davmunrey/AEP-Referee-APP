@@ -27,7 +27,7 @@ vi.mock("@/lib/supabase/admin", () => ({
     from: (tabla: string) => {
       let filas = tablas[tabla] ?? [];
       const q: Record<string, unknown> = {};
-      for (const m of ["select", "eq", "gte", "lt", "in", "order", "limit", "range", "update", "insert"]) q[m] = () => q;
+      for (const m of ["select", "eq", "gte", "lte", "is", "lt", "in", "order", "limit", "range", "update", "insert"]) q[m] = () => q;
       q.not = (col: string, _op: string, patron: string) => {
         filtros.push(patron);
         filas = filas.filter((f) => !String(f[col]).startsWith(patron.replace(/%$/, "")));

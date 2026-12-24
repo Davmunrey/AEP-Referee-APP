@@ -15,6 +15,7 @@ import {
   createRefereeSanction,
   expireStaleSanctions,
   getActiveSanction,
+  juecesSancionadosEntre,
   getSanctionAlerts,
   listRefereeSanctions,
   markSanctionDelegateNotified,
@@ -420,6 +421,7 @@ export const refereeService = {
 
   listRefereeSanctions,
   getActiveSanction,
+  juecesSancionadosEntre,
   createRefereeSanction,
   revokeRefereeSanction,
   markSanctionDelegateNotified,

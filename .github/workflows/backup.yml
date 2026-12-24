@@ -1,7 +1,8 @@
 name: Backup
 
 # Copia de seguridad lógica (export JSON) de las tablas críticas de Supabase.
-# - Se ejecuta a diario y bajo demanda (workflow_dispatch).
+# - Solo se ejecuta a mano (Run workflow). Para volver a la copia nocturna hay
+#   que configurar BACKUP_PASSPHRASE y añadir aquí un `schedule`.
 # - Siempre `create` + `verify`: prueba de forma continua que el backup funciona.
 # - El backup contiene datos personales de jueces, así que NO se sube en claro:
 #   se cifra con GPG (AES256) y solo se sube como artefacto si está configurado
@@ -14,9 +15,6 @@ name: Backup
 #   node scripts/backup-supabase.mjs verify aep-backup-XXXX.json
 
 on:
-  schedule:
-    # A diario a las 03:17 UTC (minuto no redondo para no saturar el scheduler).
-    - cron: "17 3 * * *"
   workflow_dispatch:
 
 permissions:

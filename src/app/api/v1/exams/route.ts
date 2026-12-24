@@ -1,5 +1,6 @@
 import { assertRefereeInUserZone } from "@/lib/api/referee-scope";
 import { canManageJudges } from "@/lib/auth/session";
+import { canViewJudgeRecords } from "@/lib/permissions";
 import { isSessionUser, requireApiUser } from "@/lib/api/auth";
 import { jsonError, jsonOk, jsonServerError, readOrError } from "@/lib/api/route-utils";
 import { dataService } from "@/server/services";
@@ -14,6 +15,7 @@ const EXAM_RESULTS: ReadonlyArray<ExamResult> = ["Aprobado", "Suspenso", "Pendie
 export async function GET(request: Request) {
   const user = await requireApiUser();
   if (!isSessionUser(user)) return user;
+  if (!canViewJudgeRecords(user.role)) return jsonError("Sin permiso para ver los exámenes", 403);
   const { searchParams } = new URL(request.url);
   // Ver `competitions.GET`: sin esto el fallo de lectura salía como un 500 sin
   // sobre y sin nombre en el log.

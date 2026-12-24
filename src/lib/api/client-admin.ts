@@ -28,7 +28,7 @@ export const adminApi = {
 
   /** Admin: resetea la contraseña de cualquier usuario (sin conocer la actual). */
   resetUserPassword: (id: string, password: string) =>
-    request<{ updated: boolean }>(`/admin/users/${id}/password`, {
+    request<{ updated: boolean; sesionesCerradas: boolean }>(`/admin/users/${id}/password`, {
       method: "POST",
       body: JSON.stringify({ password }),
     }),

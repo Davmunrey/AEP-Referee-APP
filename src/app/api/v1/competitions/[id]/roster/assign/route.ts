@@ -45,6 +45,12 @@ export async function POST(request: Request, context: RouteContext) {
   // responde. Eso salía de Next como un 500 sin cuerpo. Su hermana
   // `roster/clear` ya mapea los mismos casos.
   try {
+    // La ficha solo dice si está sancionado HOY. Lo que cuenta es el día del
+    // campeonato: una sanción que empieza la semana que viene también lo tapa.
+    const sancionados = await dataService.juecesSancionadosEntre(comp.fecha, comp.fechaFin);
+    if (sancionados.includes(parsed.data.refereeId)) {
+      return jsonError("Este juez tiene una sanción en las fechas del campeonato", 400);
+    }
     const result = await dataService.assignReferee(
       parsed.data.competitionId,
       parsed.data.slotKey,

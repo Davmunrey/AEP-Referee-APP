@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { RefereeSanction } from "@/lib/types";
 import { addDaysIso, todayIso } from "@/lib/business-date";
 import type { Competition, Referee, RosterSession } from "@/lib/types";
 
@@ -146,13 +147,27 @@ describe("portada: peticiones de otras zonas", () => {
 });
 
 describe("portal: convocatorias del juez", () => {
+  it("una sanción que aún no ha empezado solo bloquea los campeonatos que caen dentro", async () => {
+    const dentro = addDaysIso(todayIso(), 20);
+    const a = nuevoCampeonato("pk-a");
+    const b = nuevoCampeonato("pk-b", { fecha: dentro, fechaFin: dentro });
+    await lanzar(delegadaMed, a);
+    await lanzar(delegadaMed, b);
+    vi.spyOn(dataService, "listRefereeSanctions").mockResolvedValue([
+      { status: "activa", fechaInicio: addDaysIso(dentro, -1), fechaFin: dentro } as RefereeSanction,
+    ]);
+    const lista = await conv.convocatoriasParaJuez("pk-med");
+    expect(lista.find((x) => x.competitionId === b.id)?.bloqueo).toMatch(/sanción en las fechas/);
+    expect(lista.find((x) => x.competitionId === a.id)?.bloqueo).toBeUndefined();
+  });
+
   it("la ficha se lee una vez y la sanción, a la vez que las vistas", async () => {
     const a = nuevoCampeonato("pk-a");
     const b = nuevoCampeonato("pk-b", { fecha: addDaysIso(todayIso(), 20), fechaFin: addDaysIso(todayIso(), 20) });
     await lanzar(delegadaMed, a);
     await lanzar(delegadaMed, b);
     const ficha = vi.spyOn(dataService, "getReferee");
-    const sancion = vi.spyOn(dataService, "getActiveSanction");
+    const sancion = vi.spyOn(dataService, "listRefereeSanctions");
     const lista = await conv.convocatoriasParaJuez("pk-med");
     // Mismo orden de antes: por fecha del campeonato.
     expect(lista.map((x) => x.competitionId)).toEqual([b.id, a.id]);
@@ -161,7 +176,7 @@ describe("portal: convocatorias del juez", () => {
   });
 
   it("sin convocatorias abiertas no se lee la sanción (su fallo no tumba la lista vacía)", async () => {
-    const sancion = vi.spyOn(dataService, "getActiveSanction").mockRejectedValue(new Error("timeout"));
+    const sancion = vi.spyOn(dataService, "listRefereeSanctions").mockRejectedValue(new Error("timeout"));
     expect(await conv.convocatoriasParaJuez("pk-med")).toEqual([]);
     expect(sancion).not.toHaveBeenCalled();
   });
@@ -169,7 +184,7 @@ describe("portal: convocatorias del juez", () => {
   it("una convocatoria que no llega a su zona es null sin leer nada más", async () => {
     const a = nuevoCampeonato("pk-a");
     const c = await lanzar(delegadaMed, a);
-    const sancion = vi.spyOn(dataService, "getActiveSanction").mockRejectedValue(new Error("timeout"));
+    const sancion = vi.spyOn(dataService, "listRefereeSanctions").mockRejectedValue(new Error("timeout"));
     const tarima = vi.spyOn(dataService, "getCompetitionWithRoster");
     expect(await conv.convocatoriaParaJuez("pk-cen", c.id)).toBeNull();
     expect(sancion).not.toHaveBeenCalled();

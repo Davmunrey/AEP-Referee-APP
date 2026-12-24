@@ -68,6 +68,7 @@ vi.mock("@/lib/api/auth", () => ({
 vi.mock("@/lib/supabase/env", () => ({ isSupabaseConfigured: () => true }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
+    rpc: async () => ({ error: null }),
     from: (table: string) => {
       const q = {
         select: () => q,

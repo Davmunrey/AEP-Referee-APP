@@ -1,5 +1,6 @@
 "use client";
 
+import { canViewJudgeRecords } from "@/lib/permissions";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -101,6 +102,10 @@ function buildNavGroups(counts: NavCounts, user: SessionUser): NavGroup[] {
   if (!isFinancial) {
     jueces.push(
       { href: "/promotions", label: "Ascensos", icon: Award, match: (p) => p.startsWith("/promotions") },
+    );
+  }
+  if (canViewJudgeRecords(user.role)) {
+    jueces.push(
       { href: "/exams", label: "Exámenes", icon: GraduationCap, match: (p) => p.startsWith("/exams") },
       { href: "/reports", label: "Informes", icon: ClipboardList, match: (p) => p.startsWith("/reports") },
     );

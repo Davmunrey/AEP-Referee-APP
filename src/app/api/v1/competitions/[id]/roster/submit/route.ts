@@ -2,6 +2,7 @@ import { isSessionUser, requireApiUser } from "@/lib/api/auth";
 import { loadCompetitionForRosterWrite } from "@/lib/api/roster-mutation-guard";
 import { jsonError, jsonOk, jsonRouteError, readOrError } from "@/lib/api/route-utils";
 import { computeRosterCoverage } from "@/lib/roster-coverage";
+import { contar } from "@/lib/plural";
 import { dataService } from "@/server/services";
 
 interface RouteContext {
@@ -30,6 +31,20 @@ export async function POST(_request: Request, context: RouteContext) {
   }
   if (coverage.openSlots > 0) {
     return jsonError(`Completa todos los huecos antes de enviar (${coverage.openSlots} pendientes)`, 400);
+  }
+
+  // Importar un cuadrante o una sanción posterior no pasan por la comprobación
+  // de cada hueco: antes de enviar se miran todos a la vez.
+  const sancionados = await readOrError("roster.submit.sanciones", "No se pudieron comprobar las sanciones", () =>
+    dataService.juecesSancionadosEntre(comp.fecha, comp.fechaFin),
+  );
+  if (sancionados instanceof Response) return sancionados;
+  const afectados = new Set(Object.values(roster.assignments).filter((id) => sancionados.includes(id)));
+  if (afectados.size > 0) {
+    return jsonError(
+      `Hay ${contar(afectados.size, "juez", "jueces")} con sanción en las fechas del campeonato. Sustitúyelos antes de enviar`,
+      400,
+    );
   }
 
   let proposal;

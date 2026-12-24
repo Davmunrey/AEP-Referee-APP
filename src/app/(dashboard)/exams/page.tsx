@@ -1,13 +1,16 @@
+import { redirect } from "next/navigation";
 import { PageHeader, PageShell } from "@/components/layout/page-shell";
 import { ExamsManager } from "@/components/judge/exams-manager";
 import { MetricStrip, MetricTile, type MetricTone } from "@/components/ui/metric-tile";
 import { canAdminJudges, canManageJudges, getSession, redirectSinAcceso } from "@/lib/auth/session";
+import { canViewJudgeRecords } from "@/lib/permissions";
 import { dataService } from "@/server/services";
 import { AEP_JUDGE_LICENSE_NOTE } from "@/lib/aep-guide-2026";
 
 export default async function ExamsPage() {
   const user = await getSession();
   if (!user) return redirectSinAcceso();
+  if (!canViewJudgeRecords(user.role)) redirect("/referees");
 
   const [exams, referees] = await Promise.all([
     dataService.getExams(undefined, user),

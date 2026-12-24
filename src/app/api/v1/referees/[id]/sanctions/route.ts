@@ -5,6 +5,7 @@ import { SANCTION_DURATION_PRESETS } from "@/lib/sanctions";
 import { isIsoDate } from "@/app/api/_lib/validation";
 import { todayIso } from "@/lib/business-date";
 import type { SanctionDurationPreset } from "@/lib/types";
+import { avisarTarimasConSancionado } from "@/server/convocatorias";
 import { dataService } from "@/server/services";
 import { TEXT_MAX, textTooLong } from "@/lib/api/text-limits";
 
@@ -100,7 +101,13 @@ export async function POST(request: Request, context: RouteContext) {
       notas,
       impuestaPor: user,
     });
-    return jsonOk(sanction);
+    // La sanción ya está guardada: si el aviso falla se registra, no se
+    // contesta que no se pudo sancionar. `null` = no se pudo comprobar.
+    const tarimasAfectadas = await avisarTarimasConSancionado(sanction).catch((err) => {
+      console.error("[sanctions.POST.tarimas]", err);
+      return null;
+    });
+    return jsonOk({ ...sanction, tarimasAfectadas });
   } catch (e) {
     // Errores de validación de resolveSanctionEndDate → 400 con su mensaje.
     const msg = e instanceof Error ? e.message : "";

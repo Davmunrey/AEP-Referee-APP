@@ -47,6 +47,15 @@ export function canManageSanctions(
 }
 
 /**
+ * Leer exámenes e informes de jueces: notas, evaluaciones e incidencias con
+ * nombre. Los ve quien gestiona jueces (el delegado, solo los de su zona), no
+ * el responsable financiero ni las cuentas de solo consulta.
+ */
+export function canViewJudgeRecords(role: UserRole): boolean {
+  return role === "super_admin" || role === "delegado_jueces" || role === "delegado_zona";
+}
+
+/**
  * Qué ve cada rol de las sanciones. Son datos de un procedimiento
  * disciplinario: los ve quien sanciona o designa, no todo el que tiene cuenta.
  *
