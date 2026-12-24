@@ -155,7 +155,7 @@ export const SessionTab = memo(function SessionTab({
         <span
           className={cn(
             "shrink-0 text-2xs tabular-nums",
-            done ? "text-success" : "text-subtle-muted",
+            done ? "text-success" : "text-muted-foreground",
           )}
         >
           {filled}/{slots}
