@@ -104,7 +104,7 @@ Lógica de formato pura en `src/lib/quadrant-html.ts` y `src/lib/quadrant-excel.
 | `POST` | `/referees` | no `solo_ver`; zona limitada para delegado |
 | `GET` | `/referees/:id` | sesión |
 | `PATCH` | `/referees/:id` | no `solo_ver`; zona limitada |
-| `DELETE` | `/referees/:id` | nacional |
+| `DELETE` | `/referees/:id` | nacional; `409` si tiene tarima, liquidaciones, ascensos, sanciones, exámenes o informes |
 | `POST` | `/referees/import` | nacional |
 | `GET/POST` | `/referees/:id/sanctions` | nacional, o delegado en su zona |
 | `POST` | `/referees/portal-access` | gestor de jueces; `{ refereeIds }` (1–200). Da acceso al portal: crea la cuenta (sin correo) y devuelve un código por juez, que no se vuelve a poder leer; el delegado de zona solo a jueces de su zona (si la lista lleva uno de fuera, no invita a nadie). Devuelve el resultado por juez (`invitado`, `enlace-reenviado`, `reactivado`, `sin-email`, `email-en-uso`, `error`) |
@@ -112,7 +112,7 @@ Lógica de formato pura en `src/lib/quadrant-html.ts` y `src/lib/quadrant-excel.
 | `POST` | `/referees/:id/portal-access` | gestor de jueces (zona); da acceso o un código nuevo (anula el anterior; sirve para contraseñas olvidadas) |
 | `DELETE` | `/referees/:id/portal-access` | gestor de jueces (zona); retira el acceso al portal al momento y anula el código pendiente |
 
-`/referees/import` importa el Excel maestro de censo. Con `?replace=true` (modo "reemplazar censo") el borrado es **seguro**: solo elimina jueces ausentes del Excel y **no** asignados a ninguna tarima (respeta la FK de `roster_assignments`); los asignados se conservan y se actualizan con el Excel. No toca campeonatos ni cuadrantes. El modo replace exige además la cabecera `x-confirm-registry-replace: true`.
+`/referees/import` importa el Excel maestro de censo. Con `?replace=true` (modo "reemplazar censo") el borrado es **seguro**: solo elimina jueces que **no** estén asignados a ninguna tarima ni tengan historial (liquidaciones, sanciones, exámenes, informes o ascensos); los demás se conservan y se actualizan con el Excel. No toca campeonatos ni cuadrantes. El modo replace exige además la cabecera `x-confirm-registry-replace: true`.
 
 ## Exámenes, informes, ascensos
 

@@ -61,6 +61,15 @@ aplicar() {
   return 1
 }
 
+# Prueba de comportamiento de una migración, si la tiene: scripts/sql/antes-NNN.sql
+# siembra datos como los que puede haber en producción y despues-NNN.sql falla si
+# la migración no hizo con ellos lo que debía.
+guion() {
+  local f="$raiz/scripts/sql/$1-$(basename "$2" | cut -d_ -f1).sql"
+  [ -f "$f" ] || return 0
+  aplicar "$f"
+}
+
 echo "── desde cero, todas en orden"
 vaciar
 total=0
@@ -97,7 +106,9 @@ done
 psql "$destino" -X -q -v ON_ERROR_STOP=1 -f "$raiz/scripts/sql/deriva-produccion.sql"
 for f in "$raiz"/supabase/migrations/*.sql; do
   case "$(basename "$f")" in 03[4-9]_*|0[4-9][0-9]_*|[1-9][0-9][0-9]_*) ;; *) continue ;; esac
+  guion antes "$f" || true
   aplicar "$f" || true
+  guion despues "$f" || true
 done
 
 if [ "$fallos" -gt 0 ]; then

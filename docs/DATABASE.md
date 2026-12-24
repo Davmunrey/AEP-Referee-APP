@@ -7,7 +7,7 @@ decisiones abiertas: [AUDIT-DATABASE.md](./AUDIT-DATABASE.md).
 
 **Cómo se aplican.** Las `001`–`033` se ejecutaron a mano en el editor SQL (y las `023`–`025`, con el MCP de Supabase). A partir de la `034` las aplica sola la acción «Migraciones Supabase» en cada push a `main` que toque `supabase/migrations/`; ver [DEPLOY.md](./DEPLOY.md) para el secret que necesita y las salvaguardas que trae. **Estado en producción:** aplicadas hasta la `046` (2026-11-22).
 
-**Reproducción en CI.** El job «Reproducir migraciones» levanta un Postgres 16 limpio y aplica la cadena completa `001`→última en cada PR (también sobre la forma que tiene producción), así que una migración que dependa de un esquema que no existe falla antes de llegar a `main`. En local: `bash scripts/replay-migrations.sh "postgresql://…"`.
+**Reproducción en CI.** El job «Reproducir migraciones» levanta un Postgres 16 limpio y aplica la cadena completa `001`→última en cada PR (también sobre la forma que tiene producción), así que una migración que dependa de un esquema que no existe falla antes de llegar a `main`. Si existen `scripts/sql/antes-NNN.sql` y `despues-NNN.sql`, siembra datos antes de la migración `NNN` y comprueba después lo que hizo con ellos. En local: `bash scripts/replay-migrations.sh "postgresql://…"`.
 
 Una migración nueva debe ser **idempotente** (`IF NOT EXISTS`, `OR REPLACE`, `ON CONFLICT`) y **no destructiva**: el workflow rechaza `DROP`, `TRUNCATE` y `DELETE`/`UPDATE` sin `WHERE`, y también `ALTER TYPE … ADD VALUE`, que no admite ir en la misma transacción que lo consume. Si de verdad hace falta borrar algo, aparta las filas antes en una tabla de cuarentena —como hace la `034` con las propuestas pendientes duplicadas— o aplícala a mano con copia previa.
 
@@ -72,7 +72,7 @@ Reemplaza `referee_availability` (eliminada en 019). Registra qué jueces confir
 
 `referees.arbitraje_stats_by_year` (JSONB) desglosa los arbitrajes por año natural: `{ "2024": {…}, "2025": {…}, … }`. Permite separar censo vigente vs histórico y analítica por año. El agregado histórico (suma de todos los años) sigue en `referees.arbitraje_stats`.
 
-### Migraciones 034–044 (aplicadas por el workflow)
+### Migraciones 034–047 (aplicadas por el workflow)
 
 | Migración | Contenido |
 |---|---|
@@ -89,6 +89,38 @@ Reemplaza `referee_availability` (eliminada en 019). Registra qué jueces confir
 | `044` | Tiempo real solo con cambios reales: `notificaciones` deja de avisar (son de cada usuario) y `convocatoria_inscripciones` / `designacion_respuestas` pasan a disparadores `FOR EACH ROW` (una sentencia sin filas no refresca a nadie).
 | `045` | `judge_access_codes`: código de acceso de cada juez al portal (uno vivo por ficha; SHA-256, caducidad, intentos fallidos). Sustituye a las invitaciones por correo. RLS sin políticas.
 | `046` | Límites de intentos compartidos entre instancias (`rate_limit_hits` con clave SHA-256; funciones `rate_limit_hit`/`peek`/`clear`), contador atómico de intentos fallidos de un código (`judge_code_fail`) y `cerrar_sesiones_de_usuario` (borra `auth.sessions` y `auth.refresh_tokens` de una cuenta al canjear un código). Solo `service_role` puede ejecutarlas.
+| `047` | El historial de un juez no se borra con su ficha (`ON DELETE RESTRICT`) e índice único `promotion_requests_one_pending`: una solicitud de ascenso pendiente por juez. Detalle abajo.
+
+### Migración 047: qué pasa al borrar un juez
+
+| Tabla que apunta a `referees` | Al borrar la ficha |
+|---|---|
+| `referee_sanctions`, `judge_compensation_claims`, `referee_exams`, `referee_reports` | **Se rechaza** (`RESTRICT`, antes `CASCADE`) |
+| `roster_assignments`, `promotion_requests` | Se rechaza (sin `ON DELETE`, como siempre) |
+| `competition_availability`, `convocatoria_inscripciones`, `designacion_respuestas`, `judge_access_codes` | Caen con ella: son datos operativos |
+
+Un juez con historial que deja de arbitrar se marca como inactivo.
+
+Si había varias solicitudes de ascenso pendientes de un mismo juez, queda la más reciente y las demás se guardan enteras en `promotion_requests_duplicadas_047`. Revisarlas:
+
+```sql
+SELECT archivada_en, fila FROM promotion_requests_duplicadas_047;
+```
+
+**Revertirla.** Revertir la PR no cambia la base: hace falta una migración nueva con esto (el workflow la admite):
+
+```sql
+DROP INDEX IF EXISTS promotion_requests_one_pending;
+INSERT INTO promotion_requests
+  SELECT (jsonb_populate_record(NULL::promotion_requests, fila)).*
+  FROM promotion_requests_duplicadas_047
+  ON CONFLICT (id) DO NOTHING;
+
+-- Repetir para judge_compensation_claims, referee_exams y referee_reports.
+ALTER TABLE referee_sanctions DROP CONSTRAINT referee_sanctions_referee_id_fkey;
+ALTER TABLE referee_sanctions ADD CONSTRAINT referee_sanctions_referee_id_fkey
+  FOREIGN KEY (referee_id) REFERENCES referees(id) ON DELETE CASCADE;
+```
 
 ### Índices de rendimiento (migration 030)
 

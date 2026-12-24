@@ -69,9 +69,10 @@ export class CompetitionHasClaimsError extends Error {
 /**
  * Se ha intentado eliminar un juez que tiene liquidaciones de dietas.
  *
- * Mismo caso que el campeonato: `judge_compensation_claims.referee_id` es
- * `ON DELETE CASCADE` (024:17), así que borrar la ficha del juez se llevaba por
- * delante su dinero, incluido el ya marcado como `pagado`, sin dejar rastro.
+ * Mismo caso que el campeonato: `judge_compensation_claims.referee_id` nació
+ * con `ON DELETE CASCADE` (024:17), así que borrar la ficha del juez se llevaba
+ * por delante su dinero, incluido el ya marcado como `pagado`, sin dejar rastro.
+ * Desde la 047 la base también lo impide.
  */
 export class RefereeHasClaimsError extends Error {
   readonly claims: number;
@@ -153,6 +154,30 @@ export class RefereePromotionsError extends Error {
     );
     this.name = "RefereePromotionsError";
     this.promotions = promotions;
+  }
+}
+
+/**
+ * Se ha intentado eliminar un juez con sanciones, exámenes o informes.
+ *
+ * Colgaban de la ficha con `ON DELETE CASCADE` (005, 014) y el borrado no los
+ * miraba: el expediente disciplinario desaparecía con ella. Desde la 047 la base
+ * lo rechaza; esto lo dice antes y con palabras.
+ */
+export class RefereeHasHistoryError extends UserFacingServiceError {
+  constructor(counts: { sanciones: number; examenes: number; informes: number }) {
+    const partes = [
+      [counts.sanciones, "sanción", "sanciones"],
+      [counts.examenes, "examen", "exámenes"],
+      [counts.informes, "informe", "informes"],
+    ] as const;
+    const lista = partes
+      .filter(([n]) => n > 0)
+      .map(([n, uno, varios]) => `${n} ${n === 1 ? uno : varios}`);
+    super(
+      `El juez tiene historial registrado (${lista.join(", ")}) y borrarlo lo perdería. Si ya no arbitra, márcalo como inactivo.`,
+    );
+    this.name = "RefereeHasHistoryError";
   }
 }
 

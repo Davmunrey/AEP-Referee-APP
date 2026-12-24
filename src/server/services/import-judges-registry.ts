@@ -22,37 +22,64 @@ function db() {
 }
 
 /**
+ * Lee entera (paginando) una tabla que cuelga del juez, para saber a quién no
+ * se puede borrar.
+ *
+ * Solo la tabla ausente (migración sin aplicar) vale como «no hay nada que
+ * proteger». Con cualquier otro error la lista de protegidos quedaría corta: se
+ * aborta antes de tocar el censo.
+ */
+async function leerParaProteger(
+  tabla: string,
+  columnas: string,
+  que: string,
+): Promise<Record<string, unknown>[]> {
+  const supabase = db();
+  const rows: Record<string, unknown>[] = [];
+  for (let from = 0; ; from += POSTGREST_PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from(tabla)
+      .select(columnas)
+      .order("id", { ascending: true })
+      .range(from, from + POSTGREST_PAGE_SIZE - 1);
+    if (error) {
+      if (isMissingTableError(error)) return [];
+      throw new Error(
+        `No se pudo comprobar qué jueces tienen ${que} (${error.message}). No se ha tocado el censo.`,
+      );
+    }
+    const page = (data ?? []) as unknown as Record<string, unknown>[];
+    rows.push(...page);
+    if (page.length < POSTGREST_PAGE_SIZE) return rows;
+  }
+}
+
+async function idsConRegistros(tabla: string, que: string): Promise<Set<string>> {
+  const rows = await leerParaProteger(tabla, "referee_id", que);
+  // Un informe puede ser de un campeonato y no tener juez.
+  return new Set(rows.filter((r) => r.referee_id != null).map((r) => String(r.referee_id)));
+}
+
+/**
  * Sanciones por juez, distinguiendo las vivas de las que ya son historial.
  *
  * El Excel del censo no sabe nada de sanciones: la columna «activo» vuelve a
  * poner `estado: Activo` y `disp: true` encima de un juez sancionado, y la
  * ficha quedaba designable con la sanción todavía viva debajo —la misma
  * puerta trasera que el PATCH de la ficha sí cierra—. Y en «reemplazar el
- * censo», borrar al juez se lleva sus sanciones por la cascada de la clave
- * ajena (014:7): el historial disciplinario desaparecía en una reimportación
- * de rutina.
- *
- * La tabla ausente (014 sin aplicar) es el único error tolerable: con
- * cualquier otro no se sabe a quién se está protegiendo y se aborta.
+ * censo», borrar al juez se llevaba sus sanciones por la cascada de la clave
+ * ajena (014:7, RESTRICT desde la 047): el historial disciplinario desaparecía
+ * en una reimportación de rutina.
  */
 async function loadSanctionedRefereeIds(): Promise<{
   withHistory: Set<string>;
   withActive: Set<string>;
 }> {
-  const supabase = db();
   const withHistory = new Set<string>();
   const withActive = new Set<string>();
-  const { data, error } = await supabase
-    .from("referee_sanctions")
-    .select("referee_id, status, fecha_fin");
-  if (error) {
-    if (isMissingTableError(error)) return { withHistory, withActive };
-    throw new Error(
-      `No se pudo comprobar qué jueces tienen sanciones (${error.message}). No se ha tocado el censo.`,
-    );
-  }
+  const data = await leerParaProteger("referee_sanctions", "referee_id, status, fecha_fin", "sanciones");
   const hoy = todayIso();
-  for (const row of data ?? []) {
+  for (const row of data) {
     const refereeId = String((row as { referee_id: unknown }).referee_id);
     withHistory.add(refereeId);
     const r = row as { status?: unknown; fecha_fin?: unknown };
@@ -117,30 +144,16 @@ export async function importJudgesRegistryToSupabase(
       }
     }
 
-    // Las liquidaciones cuelgan del juez con ON DELETE CASCADE (024:17), así
-    // que borrarlo se llevaba por delante su dinero, incluido el ya pagado. Es
-    // el mismo criterio que protege a los campeonatos con liquidaciones.
-    const claimedIds = new Set<string>();
-    for (let from = 0; ; from += POSTGREST_PAGE_SIZE) {
-      const { data, error } = await supabase
-        .from("judge_compensation_claims")
-        .select("referee_id")
-        .order("id", { ascending: true })
-        .range(from, from + POSTGREST_PAGE_SIZE - 1);
-      // Solo la tabla ausente (024 sin aplicar) vale como «no hay nada que
-      // proteger». Con cualquier otro error, la lista de protegidos quedaría
-      // corta y el borrado en bloque se llevaría por delante liquidaciones
-      // pagadas por la cascada: se aborta el reemplazo del censo.
-      if (error) {
-        if (isMissingTableError(error)) break;
-        throw new Error(
-          `No se pudo comprobar qué jueces tienen liquidaciones (${error.message}). No se ha tocado el censo.`,
-        );
-      }
-      const page = data ?? [];
-      for (const row of page) claimedIds.add(String(row.referee_id));
-      if (page.length < POSTGREST_PAGE_SIZE) break;
-    }
+    // Lo que cuelga del juez y no se puede perder ni bloquear el borrado del
+    // trozo entero: la base rechaza borrar a quien tenga cualquiera de estos
+    // registros (001:105 y 047), y un solo rechazo tumba los 300 del lote.
+    const [claimedIds, promotedIds, examinedIds, reportedIds] = await Promise.all([
+      idsConRegistros("judge_compensation_claims", "liquidaciones"),
+      idsConRegistros("promotion_requests", "solicitudes de ascenso"),
+      idsConRegistros("referee_exams", "exámenes"),
+      idsConRegistros("referee_reports", "informes"),
+    ]);
+    const recordIds = new Set([...promotedIds, ...examinedIds, ...reportedIds]);
 
     // Paginado: con el censo por encima de 1000 fichas, el corte de PostgREST
     // dejaba fuera a las últimas y el «reemplazar censo» solo borraba parte.
@@ -148,7 +161,11 @@ export async function importJudgesRegistryToSupabase(
     const deletable = allRefs
       .map((r) => String(r.id))
       .filter(
-        (id) => !assignedIds.has(id) && !claimedIds.has(id) && !sanctioned.withHistory.has(id),
+        (id) =>
+          !assignedIds.has(id) &&
+          !claimedIds.has(id) &&
+          !sanctioned.withHistory.has(id) &&
+          !recordIds.has(id),
       );
     if (deletable.length) {
       // Troceado, como las lecturas: el filtro `in` viaja en la URL, y el censo
@@ -186,6 +203,14 @@ export async function importJudgesRegistryToSupabase(
     if (sanctionedOnly.length) {
       warnings.push(
         `${sanctionedOnly.length} juez(ces) con sanciones registradas no se eliminaron (borrarlos se llevaría su historial disciplinario); se actualizan con el Excel.`,
+      );
+    }
+    const recordOnly = [...recordIds].filter(
+      (id) => !assignedIds.has(id) && !claimedIds.has(id) && !sanctioned.withHistory.has(id),
+    );
+    if (recordOnly.length) {
+      warnings.push(
+        `${recordOnly.length} juez(ces) con exámenes, informes o solicitudes de ascenso no se eliminaron (protección del historial); se actualizan con el Excel.`,
       );
     }
   }

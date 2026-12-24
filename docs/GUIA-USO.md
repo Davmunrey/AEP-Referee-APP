@@ -174,7 +174,7 @@ Los totales de viaje y alojamiento no se confirman hasta que todos los km estén
 - La cabecera de la ficha muestra nivel, estado y disponibilidad. **No disponible** significa que el juez no aparecerá al montar tarimas.
 - Historial real por campeonato (sesión, rol, hueco, flags compartido/intercambio), sanciones, exámenes, informes y ascensos.
 - **Sanciones**: el motivo y las fechas los ven la gestión nacional y el delegado de la zona del juez. Un delegado de otra zona solo ve que está «Sancionado», para no designarlo. El responsable financiero y «Solo ver» no ven nada de esto: el juez les sale «Inactivo».
-- **Importar Excel maestro**: alta/actualización masiva del registro (solo AEP Nacional). La opción **«reemplazar censo»** reimporta el Excel completo de forma segura: solo borra los jueces **ausentes del Excel y no asignados** a ninguna tarima; **no toca campeonatos ni cuadrantes** y conserva (avisando) a los jueces ya asignados.
+- **Importar Excel maestro**: alta/actualización masiva del registro (solo AEP Nacional). La opción **«reemplazar censo»** reimporta el Excel completo de forma segura: solo borra los jueces **no asignados** a ninguna tarima y **sin historial** (liquidaciones, sanciones, exámenes, informes o ascensos); **no toca campeonatos ni cuadrantes** y conserva (avisando) a los demás.
 - **+ Nuevo juez**: alta individual.
 
 ---
