@@ -160,6 +160,8 @@ Estado en producción: migraciones hasta `039` aplicadas en el proyecto Supabase
 
 | Doc | Contenido |
 |---|---|
+| [Producto](./docs/PRODUCT.md) | Para quién es, principios y qué no hace |
+| [Modelo de amenazas](./docs/THREAT-MODEL.md) | Qué se protege, de quién y qué revisar en cada cambio |
 | [Guía de uso](./docs/GUIA-USO.md) | Flujos operativos con capturas |
 | [Deploy](./docs/DEPLOY.md) | Vercel, variables, CI, Supabase |
 | [Compensación](./docs/JUDGE-COMPENSATION.md) | Baremo, km manual, recibos, organizador, panel hub |
