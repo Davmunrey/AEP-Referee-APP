@@ -18,8 +18,8 @@ function mapNotificacion(r: Row): Notificacion {
 }
 
 /** Inserta avisos; uno con la misma `clave` para la misma persona no se repite. */
-async function insertNotificaciones(items: NuevaNotificacion[]): Promise<void> {
-  if (items.length === 0) return;
+async function insertNotificaciones(items: NuevaNotificacion[]): Promise<string[]> {
+  if (items.length === 0) return [];
   const rows = items.map((n) => ({
     user_id: n.userId,
     tipo: n.tipo,
@@ -31,16 +31,21 @@ async function insertNotificaciones(items: NuevaNotificacion[]): Promise<void> {
   const conClave = rows.filter((r) => r.clave);
   const sinClave = rows.filter((r) => !r.clave);
   const supabase = db();
+  const nuevos: string[] = [];
   if (conClave.length) {
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("notificaciones")
-      .upsert(conClave, { onConflict: "user_id,clave", ignoreDuplicates: true });
+      .upsert(conClave, { onConflict: "user_id,clave", ignoreDuplicates: true })
+      .select("user_id");
     if (error) throw new Error(`notificaciones: ${error.message}`);
+    nuevos.push(...(data ?? []).map((r) => String(r.user_id)));
   }
   if (sinClave.length) {
     const { error } = await supabase.from("notificaciones").insert(sinClave);
     if (error) throw new Error(`notificaciones: ${error.message}`);
+    nuevos.push(...sinClave.map((r) => r.user_id));
   }
+  return nuevos;
 }
 
 async function getBandeja(userId: string, limit = 20): Promise<BandejaNotificaciones> {

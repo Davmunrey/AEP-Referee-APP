@@ -27,7 +27,7 @@ import { isLeakedPassword } from "@/lib/security/pwned-passwords";
 import { resolveZoneCode } from "@/lib/aep-zones";
 import { getStore } from "@/server/store";
 import { mapReferee } from "@/server/db/mappers";
-import { dataService } from "@/server/services";
+import { entregarAvisos } from "@/server/avisos";
 import { delegadosDeZona, gestionNacional } from "@/server/destinatarios";
 import { memoryJudgeActive } from "@/server/judge-memory";
 import {
@@ -282,7 +282,7 @@ function memoryEnsure(referee: Referee): EnsureResult {
  * contraseña aleatoria que nadie conoce, y la de verdad la pone el juez con
  * el código.
  */
-async function supabaseEnsure(referee: Referee): Promise<EnsureResult> {
+async function supabaseEnsure(referee: Referee, enlazarGestion: boolean): Promise<EnsureResult> {
   const email = referee.email?.trim().toLowerCase();
   if (!email || !EMAIL_RE.test(email)) return { outcome: "sin-email" };
   const admin = createAdminClient();
@@ -320,6 +320,7 @@ async function supabaseEnsure(referee: Referee): Promise<EnsureResult> {
   if (otra) {
     if (otra.role === "juez" || referee.userId) return { outcome: "email-en-uso" };
     if (!otra.activo) return { outcome: "gestion-desactivada" };
+    if (!enlazarGestion) return { outcome: "gestion-sin-enlazar" };
     const { data: enlazada, error: enlaceError } = await admin
       .from("referees")
       .update({ user_id: otra.id })
@@ -384,13 +385,18 @@ async function supabaseEnsure(referee: Referee): Promise<EnsureResult> {
  * una. Un código nuevo sustituye al anterior (también sirve para quien olvidó
  * su contraseña). El código solo vuelve en esta respuesta.
  */
-export async function issueAccessCodes(referees: Referee[], createdBy?: string): Promise<JudgeCodeResult[]> {
+export async function issueAccessCodes(
+  referees: Referee[],
+  createdBy?: string,
+  /** En bloque no: volvería a abrir el portal a quien se le retiró. */
+  { enlazarGestion = false } = {},
+): Promise<JudgeCodeResult[]> {
   const results: JudgeCodeResult[] = [];
   const expiresAt = new Date(Date.now() + ACCESS_CODE_TTL_DAYS * 86_400_000).toISOString();
   for (const referee of referees) {
     const base = { refereeId: referee.id, nombre: referee.nombre, email: referee.email };
     try {
-      const ensured = isSupabaseConfigured() ? await supabaseEnsure(referee) : memoryEnsure(referee);
+      const ensured = isSupabaseConfigured() ? await supabaseEnsure(referee, enlazarGestion) : memoryEnsure(referee);
       if (ensured.outcome !== "ok") {
         results.push({ ...base, outcome: ensured.outcome });
         continue;
@@ -602,7 +608,7 @@ export async function requestJudgeAccess(email: string): Promise<void> {
   const destinatarios = delegados.length > 0 ? delegados : await gestionNacional();
   if (destinatarios.length === 0) return;
   const dia = new Date().toISOString().slice(0, 10);
-  await dataService.insertNotificaciones(
+  await entregarAvisos(
     destinatarios.map((userId) => ({
       userId,
       tipo: "acceso-solicitado" as const,

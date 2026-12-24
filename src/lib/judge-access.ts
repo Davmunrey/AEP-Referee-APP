@@ -24,6 +24,8 @@ export type JudgeCodeOutcome =
   | "cuenta-de-gestion"
   /** Su e-mail es el de una cuenta de gestión que un administrador desactivó. */
   | "gestion-desactivada"
+  /** Tiene cuenta de gestión y se ha pedido en bloque: se enlaza desde su ficha. */
+  | "gestion-sin-enlazar"
   | "sin-email"
   /** El e-mail de la ficha ya es de otro juez. */
   | "email-en-uso"
@@ -59,6 +61,7 @@ export const JUDGE_CODE_OUTCOME_LABEL: Record<JudgeCodeOutcome, string> = {
   codigo: "Código generado",
   "cuenta-de-gestion": "Entra con su cuenta de gestión",
   "gestion-desactivada": "Su cuenta de gestión está desactivada: un administrador puede reactivarla, o pon otro e-mail en la ficha",
+  "gestion-sin-enlazar": "Tiene cuenta de gestión: dale acceso desde su ficha",
   "sin-email": "Sin e-mail en la ficha",
   "email-en-uso": "El e-mail ya es de otra cuenta",
   "no-encontrado": "No encontrado",

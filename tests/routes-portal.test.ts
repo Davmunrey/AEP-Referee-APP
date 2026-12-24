@@ -204,7 +204,9 @@ describe("acceso al portal desde la ficha", () => {
     fn(cuentas, "issueAccessCodes").mockResolvedValue([{ refereeId: "j1", outcome: "codigo", code: "ABCDEFGH" }]);
     const res = await darAcceso(peticion(), ctx({ id: "j1" }));
     expect(res.status).toBe(200);
-    expect(fn(cuentas, "issueAccessCodes")).toHaveBeenCalledWith([{ id: "j1", zona: "CENTRO" }], "u-zona");
+    expect(fn(cuentas, "issueAccessCodes")).toHaveBeenCalledWith([{ id: "j1", zona: "CENTRO" }], "u-zona", {
+      enlazarGestion: true,
+    });
   });
 
   it("ficha inexistente, 404; retirar a quien no tiene acceso, 404", async () => {

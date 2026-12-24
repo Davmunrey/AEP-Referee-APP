@@ -87,7 +87,6 @@ export function PortalInviteDialog({
   };
 
   const granted = (results ?? []).filter((r) => r.outcome === "codigo" && r.code);
-  const linked = (results ?? []).filter((r) => r.outcome === "cuenta-de-gestion");
   const problems = (results ?? []).filter((r) => isCodeProblem(r.outcome));
   const expiresLabel = granted[0]?.expiresAt ? formatDate(granted[0].expiresAt.slice(0, 10)) : null;
   const allText = granted.map((r) => `${r.nombre} · ${r.email ?? ""} · ${formatAccessCode(r.code!)}`).join("\n");
@@ -149,12 +148,6 @@ export function PortalInviteDialog({
                 </>
               ) : (
                 <p className="text-foreground">No se ha generado ningún código.</p>
-              )}
-              {linked.length > 0 && (
-                <p className="text-pretty text-xs text-muted-foreground">
-                  Sin código, porque ya tienen cuenta de gestión y entran al portal con ella:{" "}
-                  {linked.map((r) => r.nombre).join(", ")}.
-                </p>
               )}
               {problems.length > 0 && (
                 <div>

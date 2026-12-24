@@ -7,6 +7,7 @@ import { CalendarCheck, Home, LayoutDashboard, LogOut, Megaphone, UserRound } fr
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import type { BandejaNotificaciones } from "@/lib/notificaciones";
 import { cn } from "@/lib/utils";
+import { soltarDispositivo } from "@/hooks/use-push";
 
 const NAV = [
   { href: "/portal", label: "Inicio", icon: Home, exact: true },
@@ -40,6 +41,7 @@ export function PortalShell({
 
   const signOut = async () => {
     const { createClient } = await import("@/lib/supabase/client");
+    await soltarDispositivo();
     await createClient().auth.signOut();
     router.push("/sign-in");
   };

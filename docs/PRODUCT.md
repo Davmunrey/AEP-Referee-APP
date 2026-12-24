@@ -29,7 +29,7 @@ Los permisos exactos están en [AUTH.md](./AUTH.md). Nadie se da de alta por su 
 1. **No callar un fallo.** Un dato que no se pudo leer es un error, nunca «no hay nada» ni un 0.
 2. **La persona decide.** Los imports enseñan una vista previa y se aplica lo seleccionado. El nivel recomendado avisa; lo que bloquea es la norma.
 3. **Lo aprobado y lo pagado no se mueven solos.** Tocar una tarima aprobada exige registrar un imprevisto; un pago solo cambia deshaciéndolo, y queda anotado.
-4. **El juez se entera.** Si cambia su designación, la fecha o la sede, recibe un aviso en la app.
+4. **El juez se entera.** Si cambia su designación, la fecha o la sede, recibe un aviso en la app y, si lo ha activado, en el móvil.
 5. **Cada uno ve lo que necesita.** Zona y rol recortan los datos en el servidor.
 6. **Las palabras de la casa.** Campeonato, tarima, hueco, plantilla, cuadrante. En español y sin jerga técnica.
 7. **Vale para cualquier temporada.** Nada de años escritos a mano, salvo en la normativa de un año concreto.
@@ -39,7 +39,7 @@ La norma manda sobre la app: baremo, plazas y niveles salen de los documentos de
 ## Lo que no hace
 
 - No hay app móvil ni manual en PDF: es una web.
-- No envía correos. Los avisos van por la campana y los códigos de acceso los entrega el delegado.
+- No envía correos. Los avisos van por la campana, y al móvil de quien los active, y los códigos de acceso los entrega el delegado.
 - No hace transferencias ni guarda el IBAN: calcula, emite el recibo y registra que se pagó.
 - No lleva inscripciones de atletas, resultados ni marcas *(deducido)*.
 - No tiene registro público ni inteligencia artificial en la ayuda.

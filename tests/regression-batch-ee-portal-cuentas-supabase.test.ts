@@ -103,7 +103,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 vi.mock("@/server/services", () => ({
-  dataService: { insertNotificaciones: async (rows: Row[]) => void avisos.push(...rows) },
+  dataService: { insertNotificaciones: async (rows: Row[]) => (avisos.push(...rows), rows.map((r) => r.userId)) },
 }));
 vi.mock("@/server/destinatarios", () => ({
   delegadosDeZona: async (zona: string) => (zona === "CENTRO" ? ["delegado-centro"] : []),
@@ -159,7 +159,10 @@ describe("dar acceso (Supabase)", () => {
   it("un delegado que también es juez entra con su cuenta: se enlaza sin tocarla", async () => {
     const staff = { id: "staff", email: "ana@aep.test", role: "delegado_zona", activo: true };
     tables.profiles = [{ ...staff }];
-    const [r] = await issueAccessCodes([ficha()]);
+    // En bloque no se enlaza: devolvería el portal a quien se le retiró.
+    expect((await issueAccessCodes([ficha()]))[0]!.outcome).toBe("gestion-sin-enlazar");
+    expect(tables.referees![0]!.user_id ?? null).toBeNull();
+    const [r] = await issueAccessCodes([ficha()], "n", { enlazarGestion: true });
     expect(r!.outcome).toBe("cuenta-de-gestion");
     expect(r!.code).toBeUndefined();
     expect(created).toEqual([]);
@@ -173,7 +176,7 @@ describe("dar acceso (Supabase)", () => {
   it("cambiar el e-mail de su ficha no toca su cuenta de gestión, y la suelta de la ficha", async () => {
     tables.profiles = [{ id: "staff", email: "ana@aep.test", role: "delegado_zona", activo: true }];
     authEmails.staff = "ana@aep.test";
-    await issueAccessCodes([ficha()]);
+    await issueAccessCodes([ficha()], "n", { enlazarGestion: true });
     await syncJudgeLoginEmail({ userId: "staff", email: "ANA@aep.test" });
     expect(tables.referees![0]!.user_id).toBe("staff");
     await syncJudgeLoginEmail({ userId: "staff", email: "otra@aep.test" });
@@ -184,7 +187,7 @@ describe("dar acceso (Supabase)", () => {
 
   it("retirarle el portal lo desenlaza y le deja la cuenta de gestión", async () => {
     tables.profiles = [{ id: "staff", email: "ana@aep.test", role: "delegado_zona", activo: true }];
-    await issueAccessCodes([ficha()]);
+    await issueAccessCodes([ficha()], "n", { enlazarGestion: true });
     expect(await revokeJudgeAccess(fichaActual())).toBe(true);
     expect(tables.referees![0]!.user_id).toBeNull();
     expect(tables.profiles[0]!.activo).toBe(true);
@@ -193,7 +196,7 @@ describe("dar acceso (Supabase)", () => {
   it("no enlaza con una cuenta desactivada ni con la de otro juez", async () => {
     for (const [role, activo, outcome] of [["delegado_zona", false, "gestion-desactivada"], ["juez", true, "email-en-uso"]]) {
       tables.profiles = [{ id: "otra", email: "ana@aep.test", role, activo }];
-      expect((await issueAccessCodes([ficha()]))[0]!.outcome).toBe(outcome);
+      expect((await issueAccessCodes([ficha()], "n", { enlazarGestion: true }))[0]!.outcome).toBe(outcome);
       expect(tables.referees![0]!.user_id ?? null).toBeNull();
     }
   });

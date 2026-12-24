@@ -48,4 +48,5 @@ Ya tomadas y documentadas; cambiarlas es cosa del propietario.
 
 - Si el servicio de contraseñas filtradas no responde, la contraseña se acepta y queda en el registro ([AUTH.md](./AUTH.md)).
 - Las direcciones se consultan en servicios públicos de OpenStreetMap, sin nombre ni otro dato del juez.
+- Los avisos en el móvil salen vacíos: el servicio de cada navegador solo sabe que hay uno. El texto lo pide el dispositivo con la sesión de esa persona.
 - No hay servicio externo de vigilancia de errores: se miran los registros de Vercel.
