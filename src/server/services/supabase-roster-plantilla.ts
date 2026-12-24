@@ -161,7 +161,7 @@ export const rosterPlantillaService = {
     ]);
     const refereeId = assignments[slotKey];
     if (!refereeId) {
-      return { error: "Asigna un juez antes de marcar flags" };
+      return { error: "Asigna un juez antes de marcar el hueco" };
     }
     const supabase = db();
     const merged: SlotFlags = {

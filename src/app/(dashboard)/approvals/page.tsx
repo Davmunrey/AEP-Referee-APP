@@ -2,6 +2,8 @@ import { ApprovalsBoard } from "@/components/approvals/approvals-board";
 import { canApprove, getSession, redirectSinAcceso } from "@/lib/auth/session";
 import { dataService } from "@/server/services";
 
+export const metadata = { title: "Aprobaciones" };
+
 const SEMANA_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** Inicio de «esta semana» para el contador de la bandeja, en el momento de la petición. */

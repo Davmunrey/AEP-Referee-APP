@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { addDaysIso, todayIso } from "@/lib/business-date";
 import type { Competition, Referee, RosterSession } from "@/lib/types";
 
@@ -10,6 +10,7 @@ delete process.env.NEXT_PUBLIC_SUPABASE_URL;
 delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
 const { getStore, setCompetitionTemplate } = await import("@/server/store");
+const destinatarios = await import("@/server/destinatarios");
 const conv = await import("@/server/convocatorias");
 const { dataService } = await import("@/server/services");
 const { assignReferee } = await import("@/server/services/memory-competitions");
@@ -67,6 +68,20 @@ describe("otras zonas", () => {
     await conv.resolverZona(delegadoCen, c.id, "CENTRO", true);
     expect((await conv.convocatoriasParaJuez("zg-cen")).map((x) => x.id)).toEqual([c.id]);
     await expect(conv.resolverZona(delegadoCen, c.id, "CENTRO", false)).rejects.toThrow(/ya estaba respondida/);
+  });
+
+  it("una zona que dijo que no se puede volver a pedir, y se vuelve a avisar", async () => {
+    const c = await lanzar(delegadaMed, { zonasExtra: ["CENTRO"] });
+    await expect(conv.abrirAOtrasZonas(delegadaMed, c, competition, ["CENTRO"])).rejects.toThrow(/ya están/);
+    await conv.resolverZona(delegadoCen, c.id, "CENTRO", false);
+    const avisar = vi.spyOn(dataService, "insertNotificaciones");
+    const gestion = vi.spyOn(destinatarios, "delegadosDeZona").mockResolvedValue(["dc"]);
+    const rechazada = (await dataService.getConvocatoria(c.id))!;
+    const otra = await conv.abrirAOtrasZonas(delegadaMed, rechazada, competition, ["CENTRO"]);
+    expect(otra.zonas.filter((z) => z.zona === "CENTRO").map((z) => z.estado)).toEqual(["pendiente"]);
+    expect(avisar.mock.calls[0]?.[0][0]?.clave).not.toBe(`conv:${c.id}:zona:CENTRO`);
+    avisar.mockRestore();
+    gestion.mockRestore();
   });
 
   it("al aceptar, los jueces de esa zona reciben el aviso (una vez)", async () => {

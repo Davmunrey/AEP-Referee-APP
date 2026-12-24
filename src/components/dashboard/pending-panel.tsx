@@ -82,7 +82,7 @@ export function PendingPanel({
             return (
               <li key={i.id}>
                 {i.action ? (
-                  <Link href={i.action.href} className={rowClass} aria-label={`${i.title}: ${i.action.label}`}>
+                  <Link href={i.action.href} className={rowClass}>
                     {body}
                   </Link>
                 ) : (

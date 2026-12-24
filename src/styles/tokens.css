@@ -322,7 +322,7 @@
   --primary-subtle: color-mix(in srgb, var(--primary) 12%, var(--card));
   --primary-border: color-mix(in srgb, var(--primary) 38%, transparent);
 
-  --destructive: #e65a47;
+  --destructive: #ec6d5c; /* sobre su propio fondo tenue: ≥4,6:1 */
   --destructive-muted: color-mix(in srgb, var(--destructive) 16%, transparent);
   --destructive-border: color-mix(in srgb, var(--destructive) 38%, transparent);
 
@@ -422,7 +422,7 @@
     --primary-subtle: color-mix(in srgb, var(--primary) 12%, var(--card));
     --primary-border: color-mix(in srgb, var(--primary) 38%, transparent);
 
-    --destructive: #e65a47;
+    --destructive: #ec6d5c; /* sobre su propio fondo tenue: ≥4,6:1 */
     --destructive-muted: color-mix(in srgb, var(--destructive) 16%, transparent);
     --destructive-border: color-mix(in srgb, var(--destructive) 38%, transparent);
 

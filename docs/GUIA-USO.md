@@ -199,7 +199,7 @@ Apuntarse no es estar designado: tú montas la tarima y, cuando se aprueba, el j
 
 **Otras zonas**
 
-- Al lanzarla (o después, desde el mismo botón) puedes **abrirla también a otras zonas**. Si eres de la gestión nacional, sus jueces la ven en el acto; si eres delegado de zona, el delegado de la otra zona tiene que **aceptarlo** antes.
+- Al lanzarla (o después, desde el mismo botón) puedes **abrirla también a otras zonas**. Si eres de la gestión nacional, sus jueces la ven en el acto; si eres delegado de zona, el delegado de la otra zona tiene que **aceptarlo** antes. Si dice que no, puedes volver a pedírselo desde el mismo sitio.
 - Marca **«Si faltan inscritos, pedir ayuda a las demás zonas»** y cuántos días antes del cierre: si para entonces alguna sesión tiene menos inscritos que plazas, se pide a todas las demás zonas (cada delegado decide si se suma).
 - Las peticiones de otras zonas a la tuya te llegan a la campana y aparecen en **Pendiente**, en el panel de inicio, con **Aceptar** y **Rechazar**.
 - Un juez de otra zona que asignes desde la convocatoria cuenta como asignación de fuera de zona, como siempre.

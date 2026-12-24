@@ -23,7 +23,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "AEP Tarima",
+  title: { default: "AEP Tarima", template: "%s · AEP Tarima" },
   description:
     "Panel B2B de gestión de jueces para la Asociación Española de Powerlifting",
 };

@@ -215,7 +215,15 @@ export function zoneDisplayName(code: string | null | undefined): string {
   return macroZoneName(resolved);
 }
 
+/** Los nombres del Excel van en mayúsculas y sin tildes; en pantalla, bien escritos. */
+const ZONAS_CON_TILDE: Partial<Record<AepMacroZoneId, string>> = {
+  MEDITERRANEO: "Mediterráneo",
+  ANDALUCIA: "Andalucía",
+};
+
 export function zoneUiName(code: string | null | undefined): string {
+  const resolved = resolveZoneCode(code);
+  if (resolved && ZONAS_CON_TILDE[resolved]) return ZONAS_CON_TILDE[resolved];
   const raw = zoneDisplayName(code);
   return raw.replace(/^\d+\-\s*/, "").toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 }

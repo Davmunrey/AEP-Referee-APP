@@ -29,8 +29,6 @@ for (const [ruta, titulo] of pantallas) {
 test("asignar un juez a un hueco y liberarlo", async ({ page }) => {
   const errores = vigilarErrores(page);
   const libres = page.getByRole("button", { name: /Hueco \d+ · clic o arrastra/ });
-  // `exact`: cada hueco es a su vez un botón cuyo nombre accesible INCLUYE
-  // «Quitar asignación»; sin él se contaría cada hueco dos veces.
   const quitar = page.getByRole("button", { name: "Quitar asignación", exact: true });
   await page.goto("/competitions/evt-docs-001");
   await expect(page.getByRole("heading", { name: "Open Powerlifting Cantabria 2026" })).toBeVisible();
@@ -50,7 +48,7 @@ test("asignar un juez a un hueco y liberarlo", async ({ page }) => {
   // para ese hueco (los bloqueados por nivel o normativa van desactivados).
   await page
     .getByRole("list", { name: "Jueces disponibles" })
-    .locator('li[role="button"]:not([aria-disabled="true"])')
+    .locator('li [role="button"]:not([aria-disabled="true"])')
     .first()
     .click();
   await aceptarSiPregunta(page);

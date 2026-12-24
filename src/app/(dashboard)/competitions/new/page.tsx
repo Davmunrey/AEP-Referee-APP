@@ -7,6 +7,8 @@ import { dataService } from "@/server/services";
 import { ArrowLeft } from "lucide-react";
 import { redirect } from "next/navigation";
 
+export const metadata = { title: "Nuevo campeonato" };
+
 export default async function NewCompetitionPage() {
   const user = await getSession();
   if (!user) return redirectSinAcceso();

@@ -238,7 +238,7 @@ async function deleteInscripcion(convocatoriaId: string, refereeId: string, sesi
 
 // ── Zonas convocadas ───────────────────────────────────────────────────────
 
-/** Añade zonas; una que ya estaba no cambia (no se rebaja una aceptada). */
+/** Añade zonas; una pendiente o aceptada no cambia, una rechazada se reabre. */
 async function addConvocatoriaZonas(convocatoriaId: string, zonas: ConvocatoriaZona[]): Promise<void> {
   if (zonas.length === 0) return;
   const now = new Date().toISOString();
@@ -256,6 +256,23 @@ async function addConvocatoriaZonas(convocatoriaId: string, zonas: ConvocatoriaZ
       { onConflict: "convocatoria_id,zona", ignoreDuplicates: true },
     );
   if (error) throw new Error(`convocatoria_zonas: ${error.message}`);
+  // Una que dijo que no vuelve a pedirse. Va al final y en una sola escritura
+  // condicional: si falla sigue rechazada y se puede repetir, y una pendiente o
+  // aceptada no se toca. Todas las de una llamada llevan el mismo estado.
+  const { estado, origen, resueltaPor } = zonas[0]!;
+  const { error: repetidaError } = await db()
+    .from("convocatoria_zonas")
+    .update({
+      estado,
+      origen,
+      solicitada_at: now,
+      resuelta_por: resueltaPor ?? null,
+      resuelta_at: estado === "pendiente" ? null : now,
+    })
+    .eq("convocatoria_id", convocatoriaId)
+    .eq("estado", "rechazada")
+    .in("zona", zonas.map((z) => z.zona));
+  if (repetidaError) throw new Error(`convocatoria_zonas: ${repetidaError.message}`);
 }
 
 /**

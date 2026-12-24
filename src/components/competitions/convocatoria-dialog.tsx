@@ -242,10 +242,10 @@ export function ConvocatoriaDialog({
                     Si faltan inscritos, {conv.ampliarDiasAntes} {conv.ampliarDiasAntes === 1 ? "día" : "días"} antes del cierre se pedirá ayuda a las demás zonas.
                   </p>
                 )}
-                {abierta && otrasZonas.some((z) => !conv.zonas.some((x) => x.zona === z)) && (
+                {abierta && otrasZonas.some((z) => !conv.zonas.some((x) => x.zona === z && x.estado !== "rechazada")) && (
                   <div className="mt-2">
                     <ZoneChips
-                      zonas={otrasZonas.filter((z) => !conv.zonas.some((x) => x.zona === z))}
+                      zonas={otrasZonas.filter((z) => !conv.zonas.some((x) => x.zona === z && x.estado !== "rechazada"))}
                       selected={zonasExtra}
                       onToggle={(z) => setZonasExtra((cur) => (cur.includes(z) ? cur.filter((x) => x !== z) : [...cur, z]))}
                     />

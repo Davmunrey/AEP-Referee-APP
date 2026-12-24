@@ -374,7 +374,9 @@ export function CompetitionsTable({ initialCompetitions, role, userZona }: Compe
               <DataTableHeadCell>Zona</DataTableHeadCell>
               <DataTableHeadCell>Cobertura</DataTableHeadCell>
               <DataTableHeadCell>Estado</DataTableHeadCell>
-              <DataTableHeadCell />
+              <DataTableHeadCell>
+                <span className="sr-only">Acciones</span>
+              </DataTableHeadCell>
             </DataTableHeaderRow>
           </DataTableHead>
           <DataTableBody>

@@ -7,6 +7,8 @@ import { canViewJudgeRecords } from "@/lib/permissions";
 import { dataService } from "@/server/services";
 import { AEP_JUDGE_LICENSE_NOTE } from "@/lib/aep-guide-2026";
 
+export const metadata = { title: "Exámenes" };
+
 export default async function ExamsPage() {
   const user = await getSession();
   if (!user) return redirectSinAcceso();

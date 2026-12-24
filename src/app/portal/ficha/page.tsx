@@ -3,7 +3,7 @@ import { zoneUiName } from "@/lib/aep-zones";
 import { loadPortalProfile } from "@/lib/portal-page";
 import { formatDateRange } from "@/lib/utils";
 
-export const metadata = { title: "Mi ficha · Portal del juez" };
+export const metadata = { title: "Mi ficha" };
 
 export default async function PortalProfilePage() {
   const p = await loadPortalProfile();

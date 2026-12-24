@@ -256,7 +256,9 @@ export function CompensationHub({ initialHub }: CompensationHubProps) {
                 <DataTableHeadCell className="text-center">Jueces</DataTableHeadCell>
                 <DataTableHeadCell>Estado</DataTableHeadCell>
                 <DataTableHeadCell className="text-right">Total</DataTableHeadCell>
-                <DataTableHeadCell />
+                <DataTableHeadCell>
+                  <span className="sr-only">Acciones</span>
+                </DataTableHeadCell>
               </DataTableHeaderRow>
             </DataTableHead>
             <DataTableBody>

@@ -7,6 +7,8 @@ import { dataService } from "@/server/services";
 import { contar } from "@/lib/plural";
 import { getJudgeAccessStatuses } from "@/server/services/judge-accounts";
 
+export const metadata = { title: "Directorio de jueces" };
+
 export default async function RefereesPage() {
   const user = await getSession();
   if (!user) return redirectSinAcceso();

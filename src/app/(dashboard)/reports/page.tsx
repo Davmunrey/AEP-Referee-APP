@@ -6,6 +6,8 @@ import { canAdminJudges, canManageJudges, getSession, redirectSinAcceso } from "
 import { canViewJudgeRecords } from "@/lib/permissions";
 import { dataService } from "@/server/services";
 
+export const metadata = { title: "Informes" };
+
 export default async function ReportsPage() {
   const user = await getSession();
   if (!user) return redirectSinAcceso();

@@ -2,7 +2,7 @@ import { ConvocatoriaCard } from "@/components/portal/convocatoria-card";
 import { loadPortalJudge } from "@/lib/portal-page";
 import { convocatoriasParaJuez } from "@/server/convocatorias";
 
-export const metadata = { title: "Convocatorias · Portal del juez" };
+export const metadata = { title: "Convocatorias" };
 
 export default async function PortalCallsPage() {
   const judge = await loadPortalJudge();

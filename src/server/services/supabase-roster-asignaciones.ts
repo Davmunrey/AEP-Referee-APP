@@ -243,7 +243,7 @@ export const rosterAsignacionesService = {
         competitionId,
         at: new Date().toISOString(),
         actor,
-        action: isCrossZone ? "Asignación cross-zona" : "Asignación",
+        action: isCrossZone ? "Asignación de otra zona" : "Asignación",
         // La sustitución queda registrada: antes el juez desplazado desaparecía
         // del historial y no había forma de saber quién estaba antes.
         detail: `${slotKey} → ${refereeId}${
@@ -518,7 +518,7 @@ export const rosterAsignacionesService = {
         competitionId,
         at: new Date().toISOString(),
         actor,
-        action: "Liberó slot",
+        action: "Liberó un hueco",
         detail: slotKey,
       }),
     ]);

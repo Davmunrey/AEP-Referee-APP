@@ -126,7 +126,7 @@ export const rosterAprobacionService = {
       pushActivity({
         tipo: "propuesta",
         actor,
-        accion: "envió propuesta de roster para",
+        accion: "envió la propuesta de tarima de",
         evento: comp.nombre,
         hace: "ahora",
       }),
@@ -421,7 +421,7 @@ export const rosterAprobacionService = {
     await pushActivity({
       tipo: approve ? "aprobacion" : "rechazo",
       actor: reviewer,
-      accion: approve ? "aprobó roster para" : "rechazó propuesta para",
+      accion: approve ? "aprobó la tarima de" : "rechazó la propuesta de",
       evento: proposalCompetitionName,
       hace: "ahora",
     });

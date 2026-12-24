@@ -3,6 +3,8 @@ import { TicketDetail } from "@/components/tickets/ticket-detail";
 import { getSession, redirectSinAcceso } from "@/lib/auth/session";
 import { dataService } from "@/server/services";
 
+export const metadata = { title: "Ticket de soporte" };
+
 interface TicketPageProps {
   params: Promise<{ id: string }>;
 }

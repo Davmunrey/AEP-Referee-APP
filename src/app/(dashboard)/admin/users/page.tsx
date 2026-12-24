@@ -4,6 +4,8 @@ import { dataService } from "@/server/services";
 import { listAdminUsers, type AdminUserRow } from "@/server/services/admin-users";
 import { redirect } from "next/navigation";
 
+export const metadata = { title: "Usuarios" };
+
 export default async function AdminUsersPage() {
   const user = await getSession();
   if (!user) return redirectSinAcceso();

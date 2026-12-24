@@ -24,6 +24,8 @@ import { DeleteRefereeButton } from "./delete-referee-button";
 import { RefereePortalAccess } from "@/components/referees/referee-portal-access";
 import { getJudgeAccessStatuses } from "@/server/services/judge-accounts";
 
+export const metadata = { title: "Ficha del juez" };
+
 interface RefereePageProps {
   params: Promise<{ id: string }>;
 }

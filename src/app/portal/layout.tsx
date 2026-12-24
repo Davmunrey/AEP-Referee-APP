@@ -8,7 +8,9 @@ import { dataService } from "@/server/services";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "Portal del juez · AEP Tarima" };
+export const metadata = {
+  title: { default: "Portal del juez", template: "%s · Portal del juez" },
+};
 
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
   const judge = await getJudgeSession();

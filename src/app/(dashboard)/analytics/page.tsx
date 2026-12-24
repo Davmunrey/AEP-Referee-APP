@@ -2,6 +2,8 @@ import { AnalyticsDashboard } from "@/components/analytics/analytics-dashboard";
 import { getSession, redirectSinAcceso } from "@/lib/auth/session";
 import { dataService } from "@/server/services";
 
+export const metadata = { title: "Estadísticas" };
+
 export default async function AnalyticsPage({
   searchParams,
 }: {
