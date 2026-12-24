@@ -1,6 +1,6 @@
 import { RefereesDirectory } from "@/components/referees/referees-directory";
 import { PageShell } from "@/components/layout/page-shell";
-import { canImportJudgesRegistry } from "@/lib/permissions";
+import { canImportJudgesRegistry, canSeeSanctionStatus } from "@/lib/permissions";
 import { canManageJudges, getSession, redirectSinAcceso } from "@/lib/auth/session";
 import { stripRefereeListPII } from "@/lib/referee-pii";
 import { dataService } from "@/server/services";
@@ -30,6 +30,7 @@ export default async function RefereesPage() {
         levels={meta.levels}
         canEdit={canManageJudges(user)}
         canImport={canImportJudgesRegistry(user.role)}
+        showSanctioned={canSeeSanctionStatus(user.role)}
         portalStatuses={portalStatuses}
       />
     </PageShell>

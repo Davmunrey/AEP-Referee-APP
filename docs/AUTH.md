@@ -52,6 +52,8 @@
 | `canManageCompensation` | Compensación y export de recibos (responsable financiero) |
 | `canAdminJudges` | Delete juez/informe/sanción |
 | `canManageSanctions` | Imponer, revocar y notificar sanciones (acotado a zona) |
+| `canViewSanctions` | Leer el expediente disciplinario: nacional, o delegado en su zona |
+| `canSeeSanctionStatus` | Saber que un juez está sancionado (estado, avisos, actividad): nacional y delegados. Financiero y `solo_ver` lo ven «Inactivo» |
 | `canAdminTickets` | Ver todos los tickets de soporte y cambiar su estado |
 | `canAssignRole` / `canAdministerUserWithRole` | Qué roles puede dar o administrar cada gestor (solo super_admin toca a otro super_admin) |
 | `canReviewPromotions` | Revisar ascensos |
