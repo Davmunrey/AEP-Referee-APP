@@ -77,6 +77,8 @@ const selfServiceApi = new Set([
   "src/app/api/v1/auth/change-password/route.ts",
   "src/app/api/v1/tickets/route.ts",
   "src/app/api/v1/tickets/[id]/comments/route.ts",
+  // Avisos en el móvil: cada uno activa o quita SU dispositivo.
+  "src/app/api/v1/notificaciones/dispositivo/route.ts",
   // La campana: cada uno lee y marca como leídos SUS avisos (por `user.id`).
   "src/app/api/v1/notificaciones/route.ts",
 ]);

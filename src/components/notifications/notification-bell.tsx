@@ -2,13 +2,15 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Bell } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { request } from "@/lib/api/request";
 import type { BandejaNotificaciones } from "@/lib/notificaciones";
+import { PushToggle } from "./push-toggle";
 import { marcarLeidas } from "./bandeja";
 import { cn } from "@/lib/utils";
+import { estadoPush, olvidarEstadoPush } from "@/hooks/use-push";
 import { useServerState } from "@/hooks/use-prop-change";
 
 function hace(iso: string): string {
@@ -33,6 +35,23 @@ export function NotificationBell({ initial, className }: { initial: BandejaNotif
   // Los que eran nuevos al abrir: conservan el punto y la negrita mientras el
   // menú siga abierto, aunque el PATCH ya los haya marcado leídos.
   const [nuevosAlAbrir, setNuevosAlAbrir] = useState<ReadonlySet<string>>(() => new Set());
+
+  useEffect(() => {
+    void estadoPush();
+    return olvidarEstadoPush;
+  }, []);
+
+  // Al tocar un aviso del móvil con esta página ya abierta (`sw.js`): se traen
+  // los datos nuevos sin recargar, para no perder un formulario a medias.
+  useEffect(() => {
+    const sw = navigator.serviceWorker;
+    if (!sw) return;
+    const alTocarAviso = (e: MessageEvent) => {
+      if (e.data === "aviso-tocado") router.refresh();
+    };
+    sw.addEventListener("message", alTocarAviso);
+    return () => sw.removeEventListener("message", alTocarAviso);
+  }, [router]);
 
   const onOpenChange = (open: boolean) => {
     if (!open) {
@@ -111,6 +130,7 @@ export function NotificationBell({ initial, className }: { initial: BandejaNotif
             })}
           </ul>
         )}
+        <PushToggle />
       </DropdownMenuContent>
     </DropdownMenu>
   );

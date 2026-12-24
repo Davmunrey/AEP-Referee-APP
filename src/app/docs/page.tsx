@@ -393,7 +393,9 @@ export default async function DocsPage() {
                     juez ni otro dato que lo identifique. Al crear o cambiar una contraseña, el
                     servidor consulta en Have I Been Pwned si aparece en filtraciones conocidas:
                     envía solo 5 caracteres de su resumen SHA-1, nunca la contraseña ni
-                    de quién es. No se ceden datos a terceros salvo
+                    de quién es. Quien activa los avisos en su dispositivo recibe una señal vacía a
+                    través del servicio de su navegador (Google, Apple, Mozilla o Microsoft): ese
+                    servicio sabe que hay un aviso, pero no lo que dice. No se ceden datos a terceros salvo
                     obligación legal.
                   </dd>
                 </div>

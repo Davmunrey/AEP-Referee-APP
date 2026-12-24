@@ -6,6 +6,7 @@
  * que hace un juez pasa por aquí con SU ficha (`refereeId` de la sesión): el
  * portal nunca recibe de la petición a quién apuntar.
  */
+import { entregarAvisos } from "@/server/avisos";
 import { resolveZoneCode, zonesMatch } from "@/lib/aep-zones";
 import { todayIso } from "@/lib/business-date";
 import { isCompetitionPast } from "@/lib/competition-status";
@@ -295,14 +296,15 @@ export async function notificarCambioDeConvocatoria(
     const quitadas = new Set(antes.sesiones.filter((s) => !ahora.sesiones.includes(s)));
     if (!cancelada && quitadas.size === 0) return;
     // Quien ya está designado tiene que ir igual: cancelar la convocatoria no
-    // toca la tarima aprobada, y este aviso le diría lo contrario.
+    // toca la tarima aprobada, y este aviso le diría lo contrario. A quien está
+    // en una sin aprobar sí se le avisa, y por eso el texto no da nada por hecho.
     const designados = new Set(await juecesYaDesignados(competition));
     const inscripciones = (await dataService.listInscripciones(ahora.id)).filter((i) => !designados.has(i.refereeId));
     if (cancelada) {
       await avisar(await cuentasDeJueces([...new Set(inscripciones.map((i) => i.refereeId))]), {
         tipo: "convocatoria-cambio",
         titulo: `Convocatoria cancelada: ${competition.nombre}`,
-        cuerpo: `${fechasYSede(competition)}. Te habías apuntado; ya no hace falta que reserves la fecha.`,
+        cuerpo: `${fechasYSede(competition)}. Te habías apuntado: solo tendrás que ir si te llega una designación.`,
         href: "/portal/convocatorias",
       });
       return;
@@ -499,13 +501,15 @@ function fechaLarga(iso: string): string {
  * rompe lo que lo provocó: lanzar una convocatoria no puede fallar porque la
  * campana no se pudo escribir.
  */
-async function avisar(userIds: string[], n: Omit<NuevaNotificacion, "userId">): Promise<void> {
+async function avisar(userIds: string[], n: Omit<NuevaNotificacion, "userId">): Promise<boolean> {
   const unicos = [...new Set(userIds.filter(Boolean))];
-  if (unicos.length === 0) return;
+  if (unicos.length === 0) return true;
   try {
-    await dataService.insertNotificaciones(unicos.map((userId) => ({ ...n, userId })));
+    await entregarAvisos(unicos.map((userId) => ({ ...n, userId })));
+    return true;
   } catch (err) {
     console.error("[convocatorias.avisar]", err);
+    return false;
   }
 }
 
@@ -516,21 +520,23 @@ async function avisarZonas(
   zonas: ConvocatoriaZona[],
   /** Zonas que ya la rechazaron: su aviso anterior no puede tapar al nuevo. */
   repetidas: ReadonlySet<string> = new Set(),
-) {
+): Promise<boolean> {
+  let ok = true;
   try {
     for (const z of zonas) {
       if (z.estado === "aceptada") {
-        await avisar(await cuentasDeJuecesDeZona(z.zona), {
+        const enviado = await avisar(await cuentasDeJuecesDeZona(z.zona), {
           tipo: "convocatoria-nueva",
           titulo: `Convocatoria: ${competition.nombre}`,
           cuerpo: `${fechaLarga(competition.fecha)} · ${competition.sede}. Puedes apuntarte hasta el ${fechaLarga(convocatoria.cierraEl)}.`,
           href: `/portal/convocatorias/${convocatoria.id}`,
           clave: `conv:${convocatoria.id}:nueva`,
         });
+        ok &&= enviado;
       } else if (z.estado === "pendiente") {
         // Sin delegado en esa zona, la petición la ve la gestión nacional.
         const delegados = await delegadosDeZona(z.zona);
-        await avisar(delegados.length ? delegados : await gestionNacional(), {
+        const enviado = await avisar(delegados.length ? delegados : await gestionNacional(), {
           tipo: "zona-solicitada",
           titulo: `${competition.nombre} pide jueces de ${zoneUiName(z.zona)}`,
           cuerpo:
@@ -540,11 +546,14 @@ async function avisarZonas(
           href: "/",
           clave: `conv:${convocatoria.id}:zona:${z.zona}${repetidas.has(z.zona) ? `:${Date.now()}` : ""}`,
         });
+        ok &&= enviado;
       }
     }
   } catch (err) {
     console.error("[convocatorias.avisarZonas]", err);
+    return false;
   }
+  return ok;
 }
 
 // ── Revisión periódica (ampliación automática y recordatorio de cierre) ────
@@ -562,11 +571,16 @@ function plazasDeSesion(session: RosterSession | undefined): number {
  * Corre una vez al día (cron de Vercel) y además cuando alguien abre el panel,
  * una tarima o el portal, como mucho cada 5 minutos por instancia. Lo que
  * escribe es condicional (`ampliada_at IS NULL`, claves de aviso únicas), así
- * que dos instancias a la vez no duplican nada. Devuelve `false` si falló.
+ * que dos instancias a la vez no duplican nada. Devuelve `false` si falló algo,
+ * también un aviso.
+ *
+ * `diaria` (el cron) no espera esos 5 minutos y además repite los avisos de
+ * ampliación que no llegaran a salir; los que salieron no se duplican.
  */
-export async function revisarConvocatorias(now = Date.now()): Promise<boolean> {
-  if (now - ultimaRevision < CADA) return true;
+export async function revisarConvocatorias(now = Date.now(), { diaria = false } = {}): Promise<boolean> {
+  if (!diaria && now - ultimaRevision < CADA) return true;
   ultimaRevision = now;
+  let ok = true;
   try {
     const hoy = todayIso();
     for (const c of await dataService.listConvocatoriasParaAmpliar()) {
@@ -584,22 +598,25 @@ export async function revisarConvocatorias(now = Date.now()): Promise<boolean> {
       const otras = AEP_MACRO_ZONES.map((z) => z.id as string).filter((code) => code !== propia && !yaEstan.has(code));
       const nuevas = zonasNuevas({ id: "", nombre: "Ampliación automática", role: "solo_ver" }, propia, otras, "automatica");
       await dataService.addConvocatoriaZonas(c.id, nuevas);
-      await avisarZonas(c, data.competition, nuevas);
+      ok = (await avisarZonas(c, data.competition, nuevas)) && ok;
     }
 
     // Recordatorio: cierra mañana, a quien aún no se ha apuntado a nada.
     const manana = addDaysIso(hoy, 1);
     for (const c of await dataService.listConvocatoriasAbiertas(hoy)) {
-      if (c.cierraEl !== manana) continue;
+      const sinRespuesta = diaria ? c.zonas.filter((z) => z.estado === "pendiente" && z.origen === "automatica") : [];
+      if (c.cierraEl !== manana && sinRespuesta.length === 0) continue;
       const data = await dataService.getCompetitionWithRoster(c.competitionId);
       if (!data) continue;
+      ok = (await avisarZonas(c, data.competition, sinRespuesta)) && ok;
+      if (c.cierraEl !== manana) continue;
       const apuntados = new Set((await dataService.listInscripciones(c.id)).map((i) => i.refereeId));
       const referees = await dataService.getReferees();
       const zonas = c.zonas.filter((z) => z.estado === "aceptada").map((z) => z.zona);
       const pendientes = referees.filter(
         (r) => !apuntados.has(r.id) && r.estado === "Activo" && r.disp && zonas.some((z) => zonesMatch(r.zona, z)),
       );
-      await avisar(await cuentasDeJueces(pendientes.map((r) => r.id)), {
+      const enviado = await avisar(await cuentasDeJueces(pendientes.map((r) => r.id)), {
         tipo: "convocatoria-cierra",
         titulo: `Mañana cierra: ${data.competition.nombre}`,
         cuerpo: "Si vas a poder ir a alguna sesión, apúntate hoy.",
@@ -607,12 +624,13 @@ export async function revisarConvocatorias(now = Date.now()): Promise<boolean> {
         // Con la fecha en la clave: si se alarga el plazo, hay recordatorio nuevo.
         clave: `conv:${c.id}:cierra:${c.cierraEl}`,
       });
+      ok &&= enviado;
     }
-    return true;
+    return ok;
   } catch (err) {
     console.error("[convocatorias.revisar]", err);
-    // La próxima llamada la repite, sin esperar los 5 minutos.
-    ultimaRevision = 0;
+    // Se repite al minuto, no en cada página: si la base va mal, no ayuda.
+    ultimaRevision = now - CADA + 60_000;
     return false;
   }
 }

@@ -38,5 +38,8 @@ export function buildPageCsp(nonce: string, dev = process.env.NODE_ENV !== "prod
     "base-uri 'self'",
     "form-action 'self'",
     "object-src 'none'",
+    // El de los avisos (`public/sw.js`). Sin esto heredaría `script-src`, donde
+    // `'strict-dynamic'` anula `'self'`.
+    "worker-src 'self'",
   ].join("; ");
 }

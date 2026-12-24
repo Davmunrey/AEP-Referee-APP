@@ -73,6 +73,18 @@ describe("cambios en la convocatoria", () => {
     expect([tipos("av-a"), tipos("av-b")]).toEqual([[], ["convocatoria-cambio"]]);
   });
 
+  it("a quien está en una tarima sin aprobar no se le dice que libere la fecha", async () => {
+    c.aprobacion = "Propuesta enviada";
+    const antes = await lanzar({ "av-a": "S1" });
+    getStore().assignments.set(ID, { S1_central_0: "av-a" });
+    const ahora = await conv.actualizarConvocatoria(antes, c, template, { estado: "cancelada" });
+    await conv.notificarCambioDeConvocatoria(antes, ahora, c);
+    expect(tipos("av-a")).toEqual(["convocatoria-cambio"]);
+    expect(getStore().notificaciones.find((n) => n.tipo === "convocatoria-cambio")?.cuerpo).toContain(
+      "si te llega una designación",
+    );
+  });
+
   it("quitar una sesión avisa solo a los apuntados a ella", async () => {
     const antes = await lanzar({ "av-a": "S1", "av-b": "S2" });
     const ahora = await conv.actualizarConvocatoria(antes, c, template, { sesiones: ["S1"] });

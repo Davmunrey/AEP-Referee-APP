@@ -22,8 +22,10 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
+  // Fuera también el service worker y el manifiesto: el navegador los pide sin
+  // sesión, y una redirección a /sign-in los rompe.
   // Se excluye /api: cada ruta aplica su propia autenticación vía requireApiUser.
   matcher: [
-    "/((?!api|_next/static|_next/image|favicon\\.ico|[^?]*\\.(?:svg|png|jpg|jpeg|gif|webp)).*)",
+    "/((?!api|_next/static|_next/image|favicon\\.ico|sw\\.js$|manifest\\.webmanifest$|[^?]*\\.(?:svg|png|jpg|jpeg|gif|webp)).*)",
   ],
 };

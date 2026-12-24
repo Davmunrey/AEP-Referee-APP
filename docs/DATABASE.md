@@ -72,7 +72,7 @@ Reemplaza `referee_availability` (eliminada en 019). Registra qué jueces confir
 
 `referees.arbitraje_stats_by_year` (JSONB) desglosa los arbitrajes por año natural: `{ "2024": {…}, "2025": {…}, … }`. Permite separar censo vigente vs histórico y analítica por año. El agregado histórico (suma de todos los años) sigue en `referees.arbitraje_stats`.
 
-### Migraciones 034–049 (aplicadas por el workflow)
+### Migraciones 034–050 (aplicadas por el workflow)
 
 | Migración | Contenido |
 |---|---|
@@ -92,6 +92,7 @@ Reemplaza `referee_availability` (eliminada en 019). Registra qué jueces confir
 | `047` | El historial de un juez no se borra con su ficha (`ON DELETE RESTRICT`) e índice único `promotion_requests_one_pending`: una solicitud de ascenso pendiente por juez. Detalle abajo.
 | `048` | `referees.estado_previo` y `disp_previo`: cómo estaba la ficha antes de la sanción en curso, para devolverla igual al terminar. Solo añade columnas. |
 | `049` | `revisar_propuesta_de_tarima(...)`: aprobar o rechazar una tarima en una transacción. Crea la función y asegura las dos columnas de la 022. |
+| `050` | Avisos en el móvil: `push_dispositivos` (navegador × cuenta) y `push_claves` (una fila, la crea la aplicación; no se cambia, porque desactivaría todos los dispositivos). RLS sin políticas. |
 
 ### Migración 047: qué pasa al borrar un juez
 

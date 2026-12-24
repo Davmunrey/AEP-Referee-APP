@@ -27,6 +27,7 @@ import { getPageMeta } from "@/lib/navigation";
 import type { CurrentUser } from "@/lib/types";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import type { BandejaNotificaciones } from "@/lib/notificaciones";
+import { soltarDispositivo } from "@/hooks/use-push";
 
 // El diálogo de contraseña solo se abre desde el menú de usuario: fuera del
 // bundle compartido (la barra superior está en el layout de todas las páginas).
@@ -72,6 +73,7 @@ export function TopBar({
     // Carga el cliente Supabase solo al cerrar sesión, no en el bundle compartido.
     const { createClient } = await import("@/lib/supabase/client");
     const supabase = createClient();
+    await soltarDispositivo();
     await supabase.auth.signOut();
     router.push("/sign-in");
   };

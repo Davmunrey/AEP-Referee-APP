@@ -7,12 +7,16 @@ function list() {
   return s;
 }
 
-async function insertNotificaciones(items: NuevaNotificacion[]): Promise<void> {
+/** Devuelve de quién son los que se han guardado (los repetidos no cuentan). */
+async function insertNotificaciones(items: NuevaNotificacion[]): Promise<string[]> {
   const s = list();
+  const nuevos: string[] = [];
   for (const n of items) {
     if (n.clave && s.notificaciones.some((x) => x.userId === n.userId && x.clave === n.clave)) continue;
     s.notificaciones.push({ ...n, id: nextSeqId("ntf"), createdAt: new Date().toISOString() });
+    nuevos.push(n.userId);
   }
+  return nuevos;
 }
 
 async function getBandeja(userId: string, limit = 20): Promise<BandejaNotificaciones> {

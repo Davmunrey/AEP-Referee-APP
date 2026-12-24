@@ -214,6 +214,8 @@ Al volver a aprobar una tarima, quien ya había confirmado y sigue en los mismos
 
 Arriba a la derecha (en el panel y en el portal). Avisa de convocatorias nuevas, peticiones de otras zonas y sus respuestas, el cierre de una convocatoria al día siguiente, las designaciones y sus cambios (fecha, sede o dejar de estar designado) y los jueces que no pueden ir. Quien se apuntó se entera también si la convocatoria se cancela, si se quita su sesión o si la tarima aprobada no cuenta con él; y quien envió una tarima, de si se aprueba o se rechaza y por qué. Al abrirla, los avisos quedan leídos.
 
+Para recibirlos también con la aplicación cerrada, abre la campana y pulsa **Activar avisos** (los jueces lo tienen además en su inicio). Se activa en cada dispositivo por separado. En iPhone hay que añadir antes la aplicación a la pantalla de inicio, desde Compartir, y abrirla desde ahí.
+
 ---
 
 ## 7b. Portal del juez
@@ -231,7 +233,7 @@ La aplicación no envía correos: el acceso se da con un **código** que le pasa
 - Si un juez no tiene código, puede pedirlo desde **Soy juez › No tengo código**: te llega un aviso a la campana con el enlace a su ficha.
 - **Retirar acceso** corta la entrada al momento y anula su código pendiente.
 
-Un delegado de zona solo da acceso a jueces de su zona. Si el e-mail de la ficha es el de una cuenta de gestión (un delegado que también es juez), no hace falta código: entra al portal con esa cuenta. Si después cambias el e-mail de la ficha, deja de abrirlo hasta que vuelvas a **Dar acceso**.
+Un delegado de zona solo da acceso a jueces de su zona. Si el e-mail de la ficha es el de una cuenta de gestión (un delegado que también es juez), no hace falta código: entra al portal con esa cuenta. Eso se hace desde su ficha; en bloque se salta y te lo indica. Si después cambias el e-mail de la ficha, deja de abrirlo hasta que vuelvas a **Dar acceso**.
 
 **Lo que ve el juez** (pensado para el móvil)
 

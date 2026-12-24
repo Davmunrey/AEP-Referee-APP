@@ -20,6 +20,6 @@ export async function GET(req: Request) {
   const secreto = process.env.CRON_SECRET;
   if (secreto && req.headers.get("authorization") !== `Bearer ${secreto}`) return jsonError("No autorizado", 401);
   if (!secreto && (await sharedHit("cron:revision", 3600)) > MAX_POR_HORA) return jsonError("Demasiadas peticiones", 429);
-  if (!(await revisarConvocatorias())) return jsonError("La revisión no terminó", 500);
+  if (!(await revisarConvocatorias(Date.now(), { diaria: true }))) return jsonError("La revisión no terminó", 500);
   return jsonOk({ ok: true });
 }

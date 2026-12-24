@@ -27,7 +27,7 @@ export async function POST(_request: Request, { params }: Params) {
   const loaded = await loadScoped((await params).id);
   if (loaded instanceof Response) return loaded;
   try {
-    const [result] = await issueAccessCodes([loaded.referee], loaded.user.id);
+    const [result] = await issueAccessCodes([loaded.referee], loaded.user.id, { enlazarGestion: true });
     return jsonOk({ result });
   } catch (err) {
     return jsonServerError("portal-access.POST", err, "No se pudo generar el código");

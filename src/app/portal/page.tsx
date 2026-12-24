@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, ShieldAlert } from "lucide-react";
+import { PushToggle } from "@/components/notifications/push-toggle";
 import { ConvocatoriaCard } from "@/components/portal/convocatoria-card";
 import { DesignationCard } from "@/components/portal/designation-card";
 import { convocatoriasParaJuez } from "@/server/convocatorias";
@@ -25,6 +26,8 @@ export default async function PortalHomePage() {
             : "No tienes designaciones próximas."}
         </p>
       </div>
+
+      <PushToggle tarjeta />
 
       {data.activeSanction && (
         <div role="status" className="flex gap-3 rounded-xl border border-warning/30 bg-warning-muted px-4 py-3 text-sm">
