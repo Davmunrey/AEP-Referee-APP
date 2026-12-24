@@ -80,8 +80,6 @@ Cada una tiene su fichero en `tests/regression-batch-*`.
 - `xlsx` ya no tiene avisos: se instala la 0.20.3 desde el CDN oficial de SheetJS (npm no publica versiones nuevas).
 - Varias dependencias transitivas se fuerzan a versiones corregidas con `overrides`: `postcss`, `sharp`, `brace-expansion`, `fast-uri` y `source-map-js`. `vite` se fija en la línea 8.1 (`~8.1.7`), porque con vite 8.3 npm 10.9 falla al resolver sus peers («Cannot read properties of null (reading 'edgesOut')»). `minimatch` sube a la 11 solo dentro de `@typescript-eslint/typescript-estree`. El aviso de `braces` (`GHSA-vfj7-8cjw-p6xm`) lo retiró GitHub el 2026-10-23 y ya no está en la lista permitida de `scripts/security-audit.mjs`.
 - OCR/PDF depende de herramientas del entorno serverless en algunos casos.
-- E2E profundo (import → cuadrante → export) pendiente.
-- E2E smoke compensación pendiente.
 - Actualizaciones mayores hechas el 2026-11-24 (cada una en su commit, con tests, build y e2e):
   - **Next 16**: `src/middleware.ts` pasa a `src/proxy.ts`; ESLint con configuración plana nativa. Las reglas nuevas de React (`react-hooks` 7) se corrigieron en lugar de desactivarlas (`src/hooks/use-prop-change.ts`, `use-is-client.ts`).
   - **ESLint 10**: `eslint-plugin-react`, `-import` y `-jsx-a11y` aún no lo declaran en sus peers (npm avisa); se comprobó que sus reglas disparan.
