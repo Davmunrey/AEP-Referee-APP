@@ -24,6 +24,13 @@ vi.mock("next/cache", async (original) => ({
   revalidatePath: () => {},
 }));
 
+const delegados = vi.fn(async () => ["u-delegada"]);
+vi.mock("@/server/destinatarios", async (original) => ({
+  ...(await original<typeof import("@/server/destinatarios")>()),
+  delegadosDeZona: () => delegados(),
+  gestionNacional: async () => ["u-nacional"],
+}));
+
 const { getStore, setCompetitionTemplate } = await import("@/server/store");
 const conv = await import("@/server/convocatorias");
 const { dataService } = await import("@/server/services");
@@ -216,5 +223,29 @@ describe("día de la sesión", () => {
     expect(etiquetaDia("Domingo", t("Sábado", "Domingo"), s)).toBe("");
     expect(etiquetaDia("Nuevo día", t("Nuevo día"), jv)).toBe("Nuevo día");
     expect(etiquetaDia(undefined, [], jv)).toBe("");
+  });
+});
+
+describe("sancionar a un juez que ya está en una tarima", () => {
+  const sancion = (dias: number) => ({
+    id: "san-ej", refereeId: "ej-a", refereeName: "ej-a", fechaInicio: todayIso(), fechaFin: addDaysIso(todayIso(), dias),
+  });
+  const avisados = () => getStore().notificaciones.filter((n) => n.tipo === "designado-sancionado");
+
+  it("si cae dentro de la sanción, avisa a la gestión y dice en qué campeonato", async () => {
+    expect(await conv.avisarTarimasConSancionado(sancion(30))).toEqual(["Copa"]);
+    expect(avisados().map((n) => n.userId).sort()).toEqual(["u-delegada", "u-nacional"]);
+    expect(avisados()[0]?.href).toBe(`/competitions/${ID}`);
+  });
+
+  it("si no se puede leer el delegado, la gestión nacional se entera igual", async () => {
+    delegados.mockRejectedValueOnce(new Error("corte"));
+    expect(await conv.avisarTarimasConSancionado(sancion(30))).toEqual(["Copa"]);
+    expect(avisados().map((n) => n.userId)).toEqual(["u-nacional"]);
+  });
+
+  it("si la sanción termina antes, no hay nada que sustituir", async () => {
+    expect(await conv.avisarTarimasConSancionado(sancion(29))).toEqual([]);
+    expect(avisados()).toEqual([]);
   });
 });

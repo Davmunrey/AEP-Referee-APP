@@ -32,6 +32,8 @@ vi.mock("@/lib/supabase/admin", () => ({
         eq: () => q,
         in: () => q,
         gte: () => q,
+        lte: () => q,
+        is: () => q,
         lt: () => q,
         order: () => q,
         limit: () => q,
@@ -50,6 +52,7 @@ import {
   expireStaleSanctions,
   revokeRefereeSanction,
 } from "@/server/services/referee-sanctions";
+import { todayIso } from "@/lib/business-date";
 import type { SessionUser } from "@/lib/types";
 
 const ACTOR: SessionUser = {
@@ -93,7 +96,9 @@ describe("un fallo de lectura no levanta una sanción", () => {
     respond = ({ table, op }) => {
       if (table === "referee_sanctions" && op === "select") {
         sanctionReads += 1;
-        if (sanctionReads === 1) {
+        // Primero se miran las programadas que empiezan hoy; no hay ninguna.
+        if (sanctionReads === 1) return { data: [], error: null };
+        if (sanctionReads === 2) {
           return { data: [{ id: "san-vieja", referee_id: "j001" }], error: null };
         }
         return { data: null, error: { message: "connection reset" } };
@@ -122,7 +127,7 @@ describe("un fallo de lectura no levanta una sanción", () => {
       refereeName: "Luis Juez",
       zona: "CENTRO",
       motivo: "Ausencia sin aviso",
-      fechaInicio: "2026-01-01",
+      fechaInicio: todayIso(),
       duration: "30d",
       impuestaPor: ACTOR,
     });
@@ -150,7 +155,7 @@ describe("un fallo de lectura no levanta una sanción", () => {
         refereeName: "Luis Juez",
         zona: "CENTRO",
         motivo: "Ausencia sin aviso",
-        fechaInicio: "2026-01-01",
+        fechaInicio: todayIso(),
         duration: "30d",
         impuestaPor: ACTOR,
       }),
@@ -171,7 +176,7 @@ describe("un fallo de lectura no levanta una sanción", () => {
         refereeName: "Luis Juez",
         zona: "CENTRO",
         motivo: "Ausencia sin aviso",
-        fechaInicio: "2026-01-01",
+        fechaInicio: todayIso(),
         duration: "30d",
         impuestaPor: ACTOR,
       }),

@@ -19,7 +19,7 @@ import { dataService } from "@/server/services";
 import { ArrowLeft, Pencil } from "lucide-react";
 import { RefereeArbitrajePanel } from "@/components/referees/referee-arbitraje-panel";
 import { RefereeSanctionsPanel } from "@/components/referees/referee-sanctions-panel";
-import { canManageSanctions, canViewSanctions } from "@/lib/permissions";
+import { canManageSanctions, canViewJudgeRecords, canViewSanctions } from "@/lib/permissions";
 import { DeleteRefereeButton } from "./delete-referee-button";
 import { RefereePortalAccess } from "@/components/referees/referee-portal-access";
 import { getJudgeAccessStatuses } from "@/server/services/judge-accounts";
@@ -70,15 +70,20 @@ export default async function RefereeDetailPage({ params }: RefereePageProps) {
   const portalStatus = portalAccess?.statuses[rawReferee.id];
   const canSeeSanctions = canViewSanctions(user, referee.zona);
   const canSanction = canManageSanctions(user, referee.zona);
+  const canSeeRecords = canViewJudgeRecords(user.role);
   const canDelete = user.role === "super_admin" || user.role === "delegado_jueces";
 
   const trayectoria = [
     { label: "Campeonatos", value: competitionHistory.length },
     { label: "Plazas reales", value: competitionHistory.reduce((n, c) => n + c.slotCount, 0) },
-    { label: "Exámenes", value: examsTotal },
-    { label: "Aprobados", value: examsPassed },
-    { label: "Nota media", value: avgScore != null ? `${avgScore}/100` : "—" },
-    { label: "Informes", value: reports.length },
+    ...(canSeeRecords
+      ? [
+          { label: "Exámenes", value: examsTotal },
+          { label: "Aprobados", value: examsPassed },
+          { label: "Nota media", value: avgScore != null ? `${avgScore}/100` : "—" },
+          { label: "Informes", value: reports.length },
+        ]
+      : []),
   ];
 
   return (
@@ -155,7 +160,7 @@ export default async function RefereeDetailPage({ params }: RefereePageProps) {
       {/* Cifras de trayectoria en la franja común (MetricTile), justo bajo la
           cabecera: antes eran seis tarjetitas sueltas en una rejilla de 2×3 al
           lado de los datos, al final de la ficha. */}
-      <MetricStrip columns={3} label="Trayectoria">
+      <MetricStrip columns={canSeeRecords ? 3 : 2} label="Trayectoria">
         {trayectoria.map((t) => (
           <MetricTile key={t.label} label={t.label} value={t.value} />
         ))}
@@ -338,22 +343,26 @@ export default async function RefereeDetailPage({ params }: RefereePageProps) {
         </CardContent>
       </Card>
 
-      <ExamsManager
-        exams={exams}
-        referees={[{ id: referee.id, nombre: referee.nombre, nivel: referee.nivel }]}
-        lockedRefereeId={referee.id}
-        canEdit={canEdit}
-        canDelete={canDelete}
-      />
+      {canSeeRecords && (
+        <>
+          <ExamsManager
+            exams={exams}
+            referees={[{ id: referee.id, nombre: referee.nombre, nivel: referee.nivel }]}
+            lockedRefereeId={referee.id}
+            canEdit={canEdit}
+            canDelete={canDelete}
+          />
 
-      <ReportsManager
-        reports={reports}
-        referees={[{ id: referee.id, nombre: referee.nombre }]}
-        competitions={competitions}
-        lockedRefereeId={referee.id}
-        canEdit={canEdit}
-        canDelete={canDelete}
-      />
+          <ReportsManager
+            reports={reports}
+            referees={[{ id: referee.id, nombre: referee.nombre }]}
+            competitions={competitions}
+            lockedRefereeId={referee.id}
+            canEdit={canEdit}
+            canDelete={canDelete}
+          />
+        </>
+      )}
 
       {canEdit && (
         <div id="edit-form">

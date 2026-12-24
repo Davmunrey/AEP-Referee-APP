@@ -144,6 +144,8 @@ describe("permisos de escritura comunes", () => {
 });
 
 describe("enviar a aprobación", () => {
+  beforeEach(() => fn("juecesSancionadosEntre").mockResolvedValue([]));
+
   it("sin plantilla, 400", async () => {
     fn("getRoster").mockResolvedValue({ template: [], assignments: {} });
     expect((await submit(peticion(), c1)).status).toBe(400);
@@ -160,6 +162,18 @@ describe("enviar a aprobación", () => {
     const res = await submit(peticion(), c1);
     expect(res.status).toBe(400);
     expect((await cuerpo(res)).error).toContain("1 pendientes");
+  });
+
+  it("con un juez sancionado en esas fechas, 400 y no se envía", async () => {
+    fn("juecesSancionadosEntre").mockResolvedValue(["j2"]);
+    fn("getRoster").mockResolvedValue({
+      template: [sesion(2)],
+      assignments: { S1_central_0: "j1", S1_central_1: "j2" },
+    });
+    const res = await submit(peticion(), c1);
+    expect(res.status).toBe(400);
+    expect((await cuerpo(res)).error).toContain("1 juez con sanción");
+    expect(fn("submitRoster")).not.toHaveBeenCalled();
   });
 
   it("completa, se envía en nombre de quien llama", async () => {
@@ -204,9 +218,17 @@ describe("liberar un hueco", () => {
 });
 
 describe("asignar un juez", () => {
+  beforeEach(() => fn("juecesSancionadosEntre").mockResolvedValue([]));
+
   it("datos inválidos, 400", async () => {
     expect((await assign(peticion({ slotKey: "", refereeId: "j1" }), c1)).status).toBe(400);
     expect((await assign(peticion({ slotKey: "S1_central_0", refereeId: "" }), c1)).status).toBe(400);
+    expect(fn("assignReferee")).not.toHaveBeenCalled();
+  });
+
+  it("con una sanción en las fechas del campeonato, 400 y no se asigna", async () => {
+    fn("juecesSancionadosEntre").mockResolvedValue(["j1"]);
+    expect((await assign(peticion({ slotKey: "S1_central_0", refereeId: "j1" }), c1)).status).toBe(400);
     expect(fn("assignReferee")).not.toHaveBeenCalled();
   });
 

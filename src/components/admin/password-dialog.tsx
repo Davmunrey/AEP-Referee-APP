@@ -30,6 +30,7 @@ export function PasswordDialog({ mode, userId, subject, onClose, onDone }: Passw
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState(false);
+  const [sesionesAbiertas, setSesionesAbiertas] = useState(false);
   // Renderizamos en un portal a <body> para que el overlay `fixed` no quede
   // contenido (y recortado) por ancestros con transform/backdrop-filter, como
   // el sidebar. `mounted` evita desajustes de hidratación en SSR.
@@ -52,7 +53,14 @@ export function PasswordDialog({ mode, userId, subject, onClose, onDone }: Passw
         await api.changeOwnPassword(current, next);
       } else {
         if (!userId) throw new Error("Falta el usuario destino");
-        await api.resetUserPassword(userId, next);
+        const { sesionesCerradas } = await api.resetUserPassword(userId, next);
+        if (!sesionesCerradas) {
+          // La contraseña sí ha cambiado: no se cierra solo, hay que leerlo.
+          setSesionesAbiertas(true);
+          setDone(true);
+          onDone?.();
+          return;
+        }
       }
       setDone(true);
       onDone?.();
@@ -82,7 +90,17 @@ export function PasswordDialog({ mode, userId, subject, onClose, onDone }: Passw
         </h3>
         {subject && <p className="mt-1 text-xs text-muted-foreground">{subject}</p>}
 
-        {done ? (
+        {done && sesionesAbiertas ? (
+          <div role="alert" className="mt-5 grid gap-3 text-sm text-foreground">
+            <p>
+              La contraseña ha cambiado, pero no se pudieron cerrar las sesiones que ya estaban abiertas. Vuelve a
+              resetearla para intentarlo otra vez.
+            </p>
+            <Button type="button" variant="outline" size="sm" className="w-fit" onClick={onClose}>
+              Entendido
+            </Button>
+          </div>
+        ) : done ? (
           <div className="mt-5 flex items-center gap-2 text-sm font-medium text-success">
             <Check className="h-4 w-4" />
             Contraseña actualizada

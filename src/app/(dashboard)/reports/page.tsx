@@ -1,12 +1,15 @@
+import { redirect } from "next/navigation";
 import { PageHeader, PageShell } from "@/components/layout/page-shell";
 import { ReportsManager } from "@/components/judge/reports-manager";
 import { MetricStrip, MetricTile, type MetricTone } from "@/components/ui/metric-tile";
 import { canAdminJudges, canManageJudges, getSession, redirectSinAcceso } from "@/lib/auth/session";
+import { canViewJudgeRecords } from "@/lib/permissions";
 import { dataService } from "@/server/services";
 
 export default async function ReportsPage() {
   const user = await getSession();
   if (!user) return redirectSinAcceso();
+  if (!canViewJudgeRecords(user.role)) redirect("/referees");
 
   const [reports, referees, competitions] = await Promise.all([
     dataService.getReports(undefined, user),

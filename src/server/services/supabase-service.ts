@@ -32,6 +32,7 @@ export const supabaseDataService = {
   // Sanctions (re-exported from refereeService)
   listRefereeSanctions: refereeService.listRefereeSanctions,
   getActiveSanction: refereeService.getActiveSanction,
+  juecesSancionadosEntre: refereeService.juecesSancionadosEntre,
   createRefereeSanction: refereeService.createRefereeSanction,
   revokeRefereeSanction: refereeService.revokeRefereeSanction,
   markSanctionDelegateNotified: refereeService.markSanctionDelegateNotified,

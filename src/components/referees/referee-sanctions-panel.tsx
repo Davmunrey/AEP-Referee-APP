@@ -10,6 +10,7 @@ import { api } from "@/lib/api/client";
 import {
   formatSanctionPeriod,
   isSanctionActive,
+  isSanctionScheduled,
   SANCTION_DURATION_PRESETS,
   sanctionStatusLabel,
   todayIso,
@@ -47,7 +48,7 @@ export function RefereeSanctionsPanel({
   const [notas, setNotas] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const [lastCreated, setLastCreated] = useState<RefereeSanction | null>(null);
+  const [lastCreated, setLastCreated] = useState<(RefereeSanction & { tarimasAfectadas: string[] | null }) | null>(null);
 
   const impose = (e: React.FormEvent) => {
     e.preventDefault();
@@ -92,7 +93,10 @@ export function RefereeSanctionsPanel({
     });
   };
 
-  const notifyTarget = lastCreated ?? activeSanction;
+  // La vigente o, si no hay, la que está por empezar: su delegado también tiene
+  // que saberlo antes de ese día.
+  const destacada = activeSanction ?? sanctions.find(isSanctionScheduled);
+  const notifyTarget = lastCreated ?? destacada;
   const mailto = notifyTarget?.delegateNotify.mailtoUrl;
   const delegates = notifyTarget?.delegateNotify.delegates ?? [];
 
@@ -110,21 +114,33 @@ export function RefereeSanctionsPanel({
         )}
       </CardHeader>
       <CardContent className="space-y-4">
-        {activeSanction && (
+        {lastCreated?.tarimasAfectadas === null && (
+          <p role="alert" className="rounded-lg border border-warning-border bg-warning-subtle px-4 py-3 text-sm text-foreground">
+            La sanción está guardada, pero no se pudo comprobar si está en alguna tarima. Míralo en sus campeonatos.
+          </p>
+        )}
+        {lastCreated?.tarimasAfectadas && lastCreated.tarimasAfectadas.length > 0 && (
+          <p role="alert" className="rounded-lg border border-warning-border bg-warning-subtle px-4 py-3 text-sm text-foreground">
+            Está en la tarima de {lastCreated.tarimasAfectadas.join(", ")}. Hay que sustituirle: hemos avisado a su
+            delegado y a la gestión nacional.
+          </p>
+        )}
+
+        {destacada && (
           <div
             className="rounded-lg border border-warning-border bg-warning-subtle px-4 py-3 text-sm"
             role="status"
           >
-            <p className="font-semibold text-warning">Sanción activa</p>
+            <p className="font-semibold text-warning">{activeSanction ? "Sanción activa" : "Sanción programada"}</p>
             <p className="mt-1 text-foreground-secondary">
-              {formatSanctionPeriod(activeSanction.fechaInicio, activeSanction.fechaFin)}
+              {formatSanctionPeriod(destacada.fechaInicio, destacada.fechaFin)}
             </p>
-            <p className="mt-2 text-xs text-foreground-secondary">{activeSanction.motivo}</p>
+            <p className="mt-2 text-xs text-foreground-secondary">{destacada.motivo}</p>
             {canManage && (
               <div className="mt-3 flex flex-wrap gap-2">
                 {mailto && (
                   <Button size="sm" variant="outline" asChild>
-                    <a href={mailto} onClick={() => markNotified(activeSanction.id)}>
+                    <a href={mailto} onClick={() => markNotified(destacada.id)}>
                       <Mail className="mr-1.5 h-3.5 w-3.5" />
                       Avisar delegado zona
                     </a>
@@ -135,7 +151,7 @@ export function RefereeSanctionsPanel({
                   size="sm"
                   variant="ghost"
                   disabled={pending}
-                  onClick={() => revoke(activeSanction.id)}
+                  onClick={() => revoke(destacada.id)}
                 >
                   Revocar antes de tiempo
                 </Button>
@@ -147,11 +163,11 @@ export function RefereeSanctionsPanel({
                 No hay delegado de zona activo en {zonaName}. Añade uno en Administración.
               </p>
             )}
-            {activeSanction.delegateNotify.notifiedAt && (
+            {destacada.delegateNotify.notifiedAt && (
               <p className="mt-2 flex items-center gap-1 text-xs text-success">
                 <Bell className="h-3.5 w-3.5" />
                 Delegado notificado{" "}
-                {formatBusinessDateTime(activeSanction.delegateNotify.notifiedAt)}
+                {formatBusinessDateTime(destacada.delegateNotify.notifiedAt)}
               </p>
             )}
           </div>
@@ -160,8 +176,8 @@ export function RefereeSanctionsPanel({
         {open && canManage && (
           <form onSubmit={impose} className="space-y-3 rounded-lg border border-border p-4">
             <p className="text-xs text-subtle-muted">
-              Se notificará al delegado de {zonaName}. El juez queda fuera de tarima hasta la fecha
-              de fin.
+              Se notificará al delegado de {zonaName}. El juez queda fuera de tarima entre
+              las dos fechas.
             </p>
             <div>
               <label htmlFor="sn-motivo" className="mb-1 block text-xs font-medium text-foreground-secondary">Motivo</label>
@@ -246,7 +262,7 @@ export function RefereeSanctionsPanel({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-medium text-foreground">
                       {sanctionStatusLabel(s.status)}
-                      {isSanctionActive(s) ? " · vigente" : ""}
+                      {isSanctionActive(s) ? " · vigente" : isSanctionScheduled(s) ? " · aún no ha empezado" : ""}
                     </span>
                     <span className="text-subtle-muted">
                       {formatSanctionPeriod(s.fechaInicio, s.fechaFin)}
@@ -257,6 +273,18 @@ export function RefereeSanctionsPanel({
                     Por {s.impuestaPorNombre}
                     {s.revocadaPorNombre ? ` · Revocada por ${s.revocadaPorNombre}` : ""}
                   </p>
+                  {canManage && isSanctionScheduled(s) && s.id !== destacada?.id && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="mt-1 -ml-2"
+                      disabled={pending}
+                      onClick={() => revoke(s.id)}
+                    >
+                      Revocar
+                    </Button>
+                  )}
                 </li>
               ))}
             </ul>

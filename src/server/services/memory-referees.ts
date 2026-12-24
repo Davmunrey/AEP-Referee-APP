@@ -214,3 +214,10 @@ export async function getActiveSanction(refereeId: string, listFn: (id: string) 
   const { isSanctionActive } = await import("@/lib/sanctions");
   return list.find((s) => isSanctionActive(s));
 }
+
+export async function juecesSancionadosEntre(desde: string, hasta: string): Promise<string[]> {
+  const enPeriodo = getStore().sanctions.filter(
+    (s) => s.status === "activa" && s.fechaInicio <= hasta && s.fechaFin >= desde,
+  );
+  return [...new Set(enPeriodo.map((s) => s.refereeId))];
+}

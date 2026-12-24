@@ -8,12 +8,14 @@ vi.mock("@/lib/api/auth", () => ({
   isSessionUser: (v: unknown) => !(v instanceof Response),
 }));
 vi.mock("@/lib/supabase/env", () => ({ isSupabaseConfigured: () => true }));
+const rpc = vi.fn(async (..._a: unknown[]) => ({ error: null as { message: string } | null }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     from: () => ({
       select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: mockTarget }) }) }),
     }),
     auth: { admin: { updateUserById } },
+    rpc,
   }),
 }));
 
@@ -104,5 +106,18 @@ describe("POST /admin/users/:id/password (reset admin)", () => {
       error: expect.stringContaining("política de seguridad"),
     });
     spy.mockRestore();
+  });
+
+  it("cierra las sesiones de la cuenta, y dice si no pudo", async () => {
+    requireApiUser.mockResolvedValue({ id: "u1", role: "super_admin", nombre: "A" });
+    rpc.mockClear();
+    const res = await POST(body("nuevapass8"), ctx);
+    expect(rpc).toHaveBeenCalledWith("cerrar_sesiones_de_usuario", { p_user_id: "t1" });
+    expect(await res.json()).toMatchObject({ data: { sesionesCerradas: true } });
+
+    rpc.mockResolvedValueOnce({ error: { message: "corte" } });
+    const fallo = await POST(body("nuevapass8"), ctx);
+    expect(fallo.status).toBe(200);
+    expect(await fallo.json()).toMatchObject({ data: { sesionesCerradas: false } });
   });
 });

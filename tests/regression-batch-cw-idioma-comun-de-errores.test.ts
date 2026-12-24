@@ -57,6 +57,7 @@ vi.mock("@/server/services", () => ({
     getRoster: (...a: unknown[]) => getRoster(...a),
     getCompetition: (...a: unknown[]) => getCompetition(...a),
     getRefereesByIds: (...a: unknown[]) => getRefereesByIds(...a),
+    juecesSancionadosEntre: async () => [],
     assignReferee: (...a: unknown[]) => assignReferee(...a),
     setSlotFlags: (...a: unknown[]) => setSlotFlags(...a),
   },

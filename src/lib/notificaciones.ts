@@ -11,6 +11,8 @@ export type NotificacionTipo =
   | "designacion-retirada"
   /** Cambió la fecha o la sede de un campeonato con la tarima aprobada. */
   | "designacion-cambio"
+  /** Se sanciona a un juez que está en la tarima de un campeonato próximo. */
+  | "designado-sancionado"
   /** Un juez pide acceso al portal desde la pantalla de acceso. */
   | "acceso-solicitado";
 

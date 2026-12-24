@@ -27,6 +27,7 @@ export const memoryDataService = {
   listRefereeSanctions: referees.listRefereeSanctions,
   getActiveSanction: (refereeId: string) =>
     referees.getActiveSanction(refereeId, referees.listRefereeSanctions),
+  juecesSancionadosEntre: referees.juecesSancionadosEntre,
   createRefereeSanction: admin.createRefereeSanction,
   revokeRefereeSanction: admin.revokeRefereeSanction,
   markSanctionDelegateNotified: admin.markSanctionDelegateNotified,

@@ -51,34 +51,69 @@ async function findZoneDelegates(zona: string): Promise<ZoneDelegate[]> {
     }));
 }
 
+/** La columna no existe: PostgREST (caché del esquema) y Postgres. */
+const COLUMNA_INEXISTENTE = new Set(["PGRST204", "42703"]);
+
+/**
+ * Escribe la ficha. La app y la migración 048 se despliegan a la vez y sin
+ * orden: hasta que existan sus columnas se guarda lo demás, porque dejar la
+ * ficha sin sincronizar con la sanción es peor que perder el estado previo.
+ */
+async function actualizarFicha(refereeId: string, cambio: Record<string, unknown>): Promise<void> {
+  const escribir = (c: Record<string, unknown>) => db().from("referees").update(c).eq("id", refereeId);
+  let { error } = await escribir(cambio);
+  if (error && COLUMNA_INEXISTENTE.has(error.code)) {
+    const { estado_previo: _e, disp_previo: _d, ...resto } = cambio;
+    ({ error } = await escribir(resto));
+  }
+  if (error) throw new Error(`referees: ${error.message}`);
+}
+
 async function markRefereeSanctioned(
   refereeId: string,
   sanctionId: string,
 ): Promise<void> {
   const supabase = db();
-  const { error } = await supabase
+  const { data: ficha, error: readError } = await supabase
     .from("referees")
-    .update({
-      estado: "Sancionado",
-      disp: false,
-      active_sanction_id: sanctionId,
-    })
-    .eq("id", refereeId);
-  if (error) throw new Error(`referees: ${error.message}`);
+    .select("estado, disp")
+    .eq("id", refereeId)
+    .maybeSingle();
+  if (readError) throw new Error(`referees: ${readError.message}`);
+  // Se guarda cómo estaba para devolverlo igual al terminar. Con una segunda
+  // sanción encima la ficha ya dice «Sancionado»: se conserva lo guardado.
+  const previo =
+    ficha && ficha.estado !== "Sancionado"
+      ? { estado_previo: ficha.estado, disp_previo: ficha.disp }
+      : {};
+  await actualizarFicha(refereeId, {
+    ...previo,
+    estado: "Sancionado",
+    disp: false,
+    active_sanction_id: sanctionId,
+  });
 }
 
 async function releaseSanctionedReferee(refereeId: string): Promise<void> {
   const supabase = db();
-  const { error } = await supabase
+  const { data: ficha, error: readError } = await supabase
     .from("referees")
-    .update({
-      estado: "Activo",
-      disp: true,
-      active_sanction_id: null,
-    })
+    .select("*")
     .eq("id", refereeId)
-    .eq("estado", "Sancionado");
-  if (error) throw new Error(`referees: ${error.message}`);
+    .maybeSingle();
+  if (readError) throw new Error(`referees: ${readError.message}`);
+  // Si alguien lo pasó a «Inactivo» durante la sanción, esa decisión se
+  // respeta: solo se limpian los datos de la sanción.
+  const vuelve =
+    ficha?.estado === "Sancionado"
+      ? { estado: ficha.estado_previo ?? "Activo", disp: ficha.disp_previo ?? true }
+      : {};
+  await actualizarFicha(refereeId, {
+    ...vuelve,
+    active_sanction_id: null,
+    estado_previo: null,
+    disp_previo: null,
+  });
 }
 
 /**
@@ -98,6 +133,7 @@ async function syncRefereeAfterSanctionChange(
     .select("id")
     .eq("referee_id", refereeId)
     .eq("status", "activa")
+    .lte("fecha_inicio", todayIso())
     .gte("fecha_fin", todayIso())
     .order("fecha_fin", { ascending: false })
     .limit(1)
@@ -147,6 +183,46 @@ async function resyncPendingReferees(): Promise<void> {
   });
 }
 
+/**
+ * Aplica las sanciones programadas cuyo día de inicio ya ha llegado: las que
+ * están en vigor y cuyo juez todavía no tiene ninguna puesta en la ficha.
+ */
+async function aplicarProgramadas(): Promise<void> {
+  const supabase = db();
+  const hoy = todayIso();
+  const { data: enVigor, error } = await supabase
+    .from("referee_sanctions")
+    .select("id, referee_id")
+    .eq("status", "activa")
+    .lte("fecha_inicio", hoy)
+    .gte("fecha_fin", hoy);
+  if (error) throw new Error(`referee_sanctions: ${error.message}`);
+  const ids = [...new Set((enVigor ?? []).map((s) => String(s.referee_id)))];
+  if (ids.length === 0) return;
+  const { data: fichas, error: refError } = await supabase
+    .from("referees")
+    .select("id, active_sanction_id")
+    .in("id", ids);
+  if (refError) throw new Error(`referees: ${refError.message}`);
+  // Sin sanción en la ficha, o con una que ya no está en vigor.
+  const vigentes = new Set((enVigor ?? []).map((s) => String(s.id)));
+  const sinMarcar = (fichas ?? []).filter((r) => !vigentes.has(String(r.active_sanction_id)));
+  await Promise.all(sinMarcar.map((r) => syncRefereeAfterSanctionChange(String(r.id))));
+}
+
+/** Jueces con una sanción que cae, aunque sea un día, entre esas fechas. */
+export async function juecesSancionadosEntre(desde: string, hasta: string): Promise<string[]> {
+  const { data, error } = await db()
+    .from("referee_sanctions")
+    .select("referee_id")
+    .eq("status", "activa")
+    .lte("fecha_inicio", hasta)
+    .gte("fecha_fin", desde);
+  // Un fallo de lectura no es «nadie está sancionado».
+  if (error) throw new Error(`referee_sanctions: ${error.message}`);
+  return [...new Set((data ?? []).map((s) => String(s.referee_id)))];
+}
+
 export async function expireStaleSanctions(options?: { force?: boolean }): Promise<number> {
   const now = Date.now();
   if (!options?.force && now - lastExpireSweepAt < EXPIRE_SWEEP_INTERVAL_MS) return 0;
@@ -154,6 +230,16 @@ export async function expireStaleSanctions(options?: { force?: boolean }): Promi
 
   // Primero lo que quedó a medias la vez anterior.
   await resyncPendingReferees();
+  // Un fallo aquí no tumba el listado que lanza el barrido: se suelta la marca
+  // al final para volver a intentarlo en el siguiente.
+  const aplicadas = await aplicarProgramadas().then(
+    () => true,
+    (err) => {
+      console.error("[sanctions.aplicarProgramadas]", err);
+      return false;
+    },
+  );
+  if (!aplicadas) lastExpireSweepAt = 0;
 
   const supabase = db();
   const today = todayIso();
@@ -295,13 +381,13 @@ export async function createRefereeSanction(input: {
     .single();
   if (error) throw error;
 
+  // Si aún no ha empezado, la ficha no se toca: el barrido la aplica en su día.
+  const empezada = isSanctionActive(draft);
   // La sanción ya está guardada: si la ficha del juez no llega a marcarse,
   // queda designable con una sanción viva encima. Se avisa en claro en vez de
   // devolver un alta aparentemente correcta.
   try {
-    await syncRefereeAfterSanctionChange(input.refereeId, {
-      fallbackActiveSanctionId: id,
-    });
+    if (empezada) await syncRefereeAfterSanctionChange(input.refereeId, { fallbackActiveSanctionId: id });
   } catch (syncError) {
     const detail = syncError instanceof Error ? syncError.message : String(syncError);
     throw new Error(
@@ -419,6 +505,7 @@ export async function getSanctionAlerts(
     .from("referee_sanctions")
     .select("*")
     .eq("status", "activa")
+    .lte("fecha_inicio", todayIso())
     .gte("fecha_fin", todayIso())
     .order("fecha_fin", { ascending: true });
   // Ídem: sin sanciones activas la aplicación da por bueno asignar a

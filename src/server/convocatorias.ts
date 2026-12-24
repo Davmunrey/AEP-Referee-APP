@@ -22,7 +22,8 @@ import {
   type SolicitudDeZona,
   type ZonaPendiente,
 } from "@/lib/convocatorias";
-import type { ApprovalProposal, AssignmentsMap, Competition, RosterSession, SessionUser } from "@/lib/types";
+import { isSanctionActive } from "@/lib/sanctions";
+import type { ApprovalProposal, AssignmentsMap, Competition, RefereeSanction, RosterSession, SessionUser } from "@/lib/types";
 import type { NuevaNotificacion } from "@/lib/notificaciones";
 import { AEP_MACRO_ZONES, zoneUiName } from "@/lib/aep-zones";
 import { addDaysIso } from "@/lib/business-date";
@@ -315,12 +316,19 @@ function vistaParaJuez(
   base: NonNullable<Awaited<ReturnType<typeof vistaBase>>>,
   ctx: {
     referee: import("@/lib/types").Referee;
-    tieneSancionActiva: boolean;
+    sanciones: RefereeSanction[];
     inscritas: Set<string>;
   },
 ): PortalConvocatoria {
   const { convocatoria, competition, template, designadoEn } = base;
-  const general = bloqueoGeneral({ referee: ctx.referee, tieneSancionActiva: ctx.tieneSancionActiva });
+  // Una sanción que aún no ha empezado no bloquea al juez hoy, pero sí para un
+  // campeonato que cae dentro de ella.
+  const enEsasFechas = ctx.sanciones.some(
+    (s) => s.status === "activa" && s.fechaInicio <= competition.fechaFin && s.fechaFin >= competition.fecha,
+  );
+  const general =
+    bloqueoGeneral({ referee: ctx.referee, tieneSancionActiva: ctx.sanciones.some(isSanctionActive) }) ??
+    (enEsasFechas ? "Tienes una sanción en las fechas de este campeonato." : undefined);
   const byKey = new Map(template.map((s) => [s.sesion, s]));
   return {
     id: convocatoria.id,
@@ -358,12 +366,12 @@ function vistaParaJuez(
  * pedir aquí, y las vistas no empezaban hasta tenerlo todo.
  */
 async function contextoYBases(refereeId: string, convocatorias: Convocatoria[]) {
-  const [sanction, mias, bases] = await Promise.all([
-    dataService.getActiveSanction(refereeId),
+  const [sanciones, mias, bases] = await Promise.all([
+    dataService.listRefereeSanctions(refereeId),
     dataService.listInscripcionesDeJuez(refereeId, convocatorias.map((c) => c.id)),
     Promise.all(convocatorias.map((c) => vistaBase(c, refereeId))),
   ]);
-  return { tieneSancionActiva: Boolean(sanction), mias, bases };
+  return { sanciones, mias, bases };
 }
 
 /** Las convocatorias abiertas para el juez (su zona, aceptada). */
@@ -373,13 +381,13 @@ export async function convocatoriasParaJuez(refereeId: string): Promise<PortalCo
   const abiertas = await dataService.listConvocatoriasAbiertasParaZona(referee.zona, todayIso());
   // Sin convocatorias no se lee ni la sanción: su fallo no tumba la lista vacía.
   if (abiertas.length === 0) return [];
-  const { tieneSancionActiva, mias, bases } = await contextoYBases(refereeId, abiertas);
+  const { sanciones, mias, bases } = await contextoYBases(refereeId, abiertas);
   const views = bases
     .filter((b): b is NonNullable<typeof b> => b !== null)
     .map((b) =>
       vistaParaJuez(b, {
         referee,
-        tieneSancionActiva,
+        sanciones,
         inscritas: new Set(mias.filter((i) => i.convocatoriaId === b.convocatoria.id).map((i) => i.sesion)),
       }),
     );
@@ -396,10 +404,10 @@ export async function convocatoriaParaJuez(refereeId: string, convocatoriaId: st
   // no se confirma que exista). Se comprueba antes de leer nada más.
   if (!convocatoria || !referee || !zonaConvocada(convocatoria, referee.zona)) return null;
   if (convocatoria.estado === "cancelada") return null;
-  const { tieneSancionActiva, mias, bases } = await contextoYBases(refereeId, [convocatoria]);
+  const { sanciones, mias, bases } = await contextoYBases(refereeId, [convocatoria]);
   const base = bases[0];
   if (!base) return null;
-  return vistaParaJuez(base, { referee, tieneSancionActiva, inscritas: new Set(mias.map((i) => i.sesion)) });
+  return vistaParaJuez(base, { referee, sanciones, inscritas: new Set(mias.map((i) => i.sesion)) });
 }
 
 /** El juez se apunta a una sesión. Devuelve la convocatoria actualizada. */
@@ -774,4 +782,37 @@ export async function responderDesignacion(
       href: `/competitions/${competitionId}`,
     });
   }
+}
+
+/**
+ * Se ha sancionado a un juez que ya está en tarimas de campeonatos que caen
+ * dentro de la sanción. Nadie lo quita solo: se avisa a quien puede
+ * sustituirlo, el delegado de cada campeonato y la gestión nacional.
+ */
+export async function avisarTarimasConSancionado(
+  sancion: Pick<RefereeSanction, "id" | "refereeId" | "refereeName" | "fechaInicio" | "fechaFin">,
+): Promise<string[]> {
+  const perfil = await dataService.getJudgeProfile(sancion.refereeId);
+  const afectados = (perfil?.competitionHistory ?? []).filter(
+    (c) => !isCompetitionPast(c) && c.fecha <= sancion.fechaFin && (c.fechaFin || c.fecha) >= sancion.fechaInicio,
+  );
+  for (const c of afectados) {
+    // Si falla la lectura de un delegado, la gestión nacional se entera igual,
+    // y los demás campeonatos también se avisan.
+    const [delegados, nacional] = await Promise.allSettled([
+      dataService.getCompetition(c.competitionId).then((x) => (x?.zona ? delegadosDeZona(x.zona) : [])),
+      gestionNacional(),
+    ]);
+    for (const r of [delegados, nacional]) {
+      if (r.status === "rejected") console.error("[convocatorias.avisarTarimasConSancionado]", r.reason);
+    }
+    await avisar([delegados, nacional].flatMap((r) => (r.status === "fulfilled" ? r.value : [])), {
+      tipo: "designado-sancionado",
+      titulo: `Hay que sustituir a ${sancion.refereeName}`,
+      cuerpo: `Tiene una sanción en las fechas de ${c.competitionName} (${fechaLarga(c.fecha)}) y está en su tarima.`,
+      href: `/competitions/${c.competitionId}`,
+      clave: `sancion:${sancion.id}:${c.competitionId}`,
+    });
+  }
+  return afectados.map((c) => c.competitionName);
 }

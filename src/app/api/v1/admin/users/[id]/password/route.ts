@@ -8,6 +8,7 @@ import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { isSessionUser, requireApiUser } from "@/lib/api/auth";
 import { jsonError, jsonOk, jsonServerError } from "@/lib/api/route-utils";
 import { isLeakedPassword, LEAKED_PASSWORD_MESSAGE } from "@/lib/security/pwned-passwords";
+import { closeAllSessions } from "@/server/services/judge-accounts";
 import { recordAccessChange } from "@/server/services/admin-audit";
 
 interface RouteContext {
@@ -67,6 +68,10 @@ export async function POST(request: Request, context: RouteContext) {
     );
   }
 
+  // Quien tuviera la cuenta abierta con la contraseña anterior deja de estar
+  // dentro. Con la propia no: el administrador se echaría a sí mismo.
+  const sesionesCerradas = id === user.id || (await closeAllSessions(id));
+
   // Cambiar la contraseña de otra persona es tomar su acceso: consta.
   await recordAccessChange({
     tipo: "cambio",
@@ -76,5 +81,5 @@ export async function POST(request: Request, context: RouteContext) {
     hace: "ahora",
   });
 
-  return jsonOk({ updated: true });
+  return jsonOk({ updated: true, sesionesCerradas });
 }

@@ -55,9 +55,18 @@ export function daysUntil(isoDate: string): number {
   return Math.round((end - today) / MS_PER_DAY) + 1;
 }
 
-export function isSanctionActive(s: Pick<RefereeSanction, "status" | "fechaFin">): boolean {
+type Vigencia = Pick<RefereeSanction, "status" | "fechaInicio" | "fechaFin">;
+
+/** En vigor hoy: ni revocada, ni terminada, ni con inicio en el futuro. */
+export function isSanctionActive(s: Vigencia): boolean {
   if (s.status !== "activa") return false;
-  return s.fechaFin >= todayIso();
+  const hoy = todayIso();
+  return s.fechaInicio <= hoy && s.fechaFin >= hoy;
+}
+
+/** Impuesta, pero empieza otro día. */
+export function isSanctionScheduled(s: Vigencia): boolean {
+  return s.status === "activa" && s.fechaInicio > todayIso();
 }
 
 export function formatSanctionPeriod(fechaInicio: string, fechaFin: string): string {

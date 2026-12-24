@@ -2,6 +2,7 @@ import { zonesMatch } from "@/lib/aep-zones";
 import { isSafeExternalUrlOrEmpty } from "@/lib/safe-url";
 import { assertRefereeInUserZone } from "@/lib/api/referee-scope";
 import { canManageJudges } from "@/lib/auth/session";
+import { canViewJudgeRecords } from "@/lib/permissions";
 import { isSessionUser, requireApiUser } from "@/lib/api/auth";
 import { jsonError, readOrError, jsonOk, jsonServerError } from "@/lib/api/route-utils";
 import { dataService } from "@/server/services";
@@ -20,6 +21,7 @@ const SUBJECT_TYPES: ReadonlyArray<ReportSubjectType> = ["competicion", "juez"];
 export async function GET(request: Request) {
   const user = await requireApiUser();
   if (!isSessionUser(user)) return user;
+  if (!canViewJudgeRecords(user.role)) return jsonError("Sin permiso para ver los informes", 403);
   const { searchParams } = new URL(request.url);
   // Ver `competitions.GET`: sin esto el fallo de lectura salía como un 500 sin
   // sobre y sin nombre en el log.

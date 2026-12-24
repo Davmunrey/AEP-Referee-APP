@@ -210,7 +210,7 @@ async function consumeCode(row: StoredCode): Promise<boolean> {
  * se deshace el canje: la contraseña ya es la nueva y las sesiones viejas
  * caducan solas; se deja constancia en el registro.
  */
-async function closeAllSessions(userId: string): Promise<boolean> {
+export async function closeAllSessions(userId: string): Promise<boolean> {
   if (!isSupabaseConfigured()) return true;
   const { error } = await createAdminClient().rpc("cerrar_sesiones_de_usuario", { p_user_id: userId });
   if (error) {

@@ -17,10 +17,10 @@ describe("sanctions", () => {
   it("detects active sanction by date", () => {
     const future = addDaysIso(new Date().toISOString().slice(0, 10), 10);
     expect(
-      isSanctionActive({ status: "activa", fechaFin: future }),
+      isSanctionActive({ status: "activa", fechaInicio: "2026-01-01", fechaFin: future }),
     ).toBe(true);
     expect(
-      isSanctionActive({ status: "revocada", fechaFin: future }),
+      isSanctionActive({ status: "revocada", fechaInicio: "2026-01-01", fechaFin: future }),
     ).toBe(false);
   });
 
@@ -44,7 +44,7 @@ describe("sanctions", () => {
   });
 
   it("una sanción que termina hoy sigue activa todo el día local", () => {
-    expect(isSanctionActive({ status: "activa", fechaFin: todayIso() })).toBe(true);
+    expect(isSanctionActive({ status: "activa", fechaInicio: "2026-01-01", fechaFin: todayIso() })).toBe(true);
   });
 
   it("builds mailto for delegates", () => {
