@@ -17,6 +17,12 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
+const isLeakedPassword = vi.fn(async (_password: string) => false);
+vi.mock("@/lib/security/pwned-passwords", async (original) => ({
+  ...(await original<typeof import("@/lib/security/pwned-passwords")>()),
+  isLeakedPassword: (password: string) => isLeakedPassword(password),
+}));
+
 import { POST } from "@/app/api/v1/admin/users/[id]/password/route";
 
 let mockTarget: { id: string; role: string } | null = { id: "t1", role: "delegado_zona" };
@@ -58,6 +64,15 @@ describe("POST /admin/users/:id/password (reset admin)", () => {
     const res = await POST(body("nuevapass8"), ctx);
     expect(res.status).toBe(200);
     expect(updateUserById).toHaveBeenCalledWith("t1", { password: "nuevapass8" });
+  });
+
+  it("400 y no la guarda si la contraseña está filtrada", async () => {
+    requireApiUser.mockResolvedValue({ id: "u1", role: "super_admin", nombre: "A" });
+    isLeakedPassword.mockResolvedValueOnce(true);
+    const res = await POST(body("password123"), ctx);
+    expect(res.status).toBe(400);
+    await expect(res.json()).resolves.toMatchObject({ error: expect.stringContaining("filtraciones") });
+    expect(updateUserById).not.toHaveBeenCalled();
   });
 
   it("un fallo del proveedor no viaja con su texto al navegador", async () => {

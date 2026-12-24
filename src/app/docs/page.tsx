@@ -390,7 +390,10 @@ export default async function DocsPage() {
                     desplazamientos, el servidor envía el texto de la dirección (domicilio del juez
                     o sede del campeonato) y sus coordenadas a servicios de cartografía de
                     OpenStreetMap: Photon (komoot), Nominatim y OSRM. No se les envía el nombre del
-                    juez ni otro dato que lo identifique. No se ceden datos a terceros salvo
+                    juez ni otro dato que lo identifique. Al crear o cambiar una contraseña, el
+                    servidor consulta en Have I Been Pwned si aparece en filtraciones conocidas:
+                    envía solo 5 caracteres de su resumen SHA-1, nunca la contraseña ni
+                    de quién es. No se ceden datos a terceros salvo
                     obligación legal.
                   </dd>
                 </div>

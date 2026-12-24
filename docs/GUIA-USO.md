@@ -262,7 +262,7 @@ Por cada usuario, la columna **Acciones** ofrece: activar/desactivar, editar (ro
 
 ### Cambiar tu propia contraseña
 
-Cualquier usuario puede cambiarla desde el **menú de usuario en la esquina superior** → **Cambiar contraseña**. Pide la contraseña actual y la nueva (mín. 8 caracteres).
+Cualquier usuario puede cambiarla desde el **menú de usuario en la esquina superior** → **Cambiar contraseña**. Pide la contraseña actual y la nueva (mín. 8 caracteres). Si la nueva aparece en filtraciones conocidas de otros servicios, la aplicación la rechaza y pide otra; pasa igual al dar de alta una cuenta, al resetear y cuando un juez crea la suya.
 
 En ese mismo menú, **Tema** permite elegir entre **Sistema** (sigue al ordenador o al móvil), **Claro** y **Oscuro**. La elección se recuerda en ese navegador.
 
