@@ -5,7 +5,7 @@ alwaysApply: true
 
 # AEP Referee APP
 
-Stack: Next.js 15 App Router, TypeScript, Supabase (service role server-side), Vitest, Tailwind, PDF/XLSX import.
+Stack: Next.js 16 App Router, TypeScript, Supabase (service role server-side), Vitest, Tailwind, PDF/XLSX import.
 
 | User intent | Skill / code |
 |-------------|--------------|
@@ -18,4 +18,4 @@ Stack: Next.js 15 App Router, TypeScript, Supabase (service role server-side), V
 | Import/export UI | `src/lib/import-export-ui.ts`, `src/components/data-transfer/` |
 | Roster UX / guards | `src/lib/roster-ui.ts`, `roster-route-guards.ts`, `roster-active.ts` |
 
-Verify after changes: `npm test` then `npm run build`.
+Reglas de trabajo y comprobación: `AGENTS.md`.
