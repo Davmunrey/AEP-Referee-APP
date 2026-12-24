@@ -53,7 +53,7 @@ Variables solo CI (GitHub Secrets, no Vercel):
 
 | Variable | Uso |
 |---|---|
-| `READINESS_ALLOWED_EMAILS` | Allowlist auditoría remota |
+| `READINESS_ALLOWED_EMAILS` | Allowlist auditoría remota (obligatoria; el log solo dice cuántas cuentas hay, porque es público) |
 | `E2E_EMAIL` / `E2E_PASSWORD` | Playwright smoke |
 | `SUPABASE_DB_URL` | Workflow «Migraciones Supabase» |
 

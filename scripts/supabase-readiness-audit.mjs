@@ -4,8 +4,10 @@ import { tablasVivas } from "./lib/migration-tables.mjs";
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+// El repositorio es público y sus logs de CI también: de las cuentas se imprime
+// cuántas son, nunca qué correos.
 const allowedEmails = new Set(
-  (process.env.READINESS_ALLOWED_EMAILS ?? "davidmunozrey@gmail.com")
+  (process.env.READINESS_ALLOWED_EMAILS ?? "")
     .split(",")
     .map((email) => email.trim().toLowerCase())
     .filter(Boolean),
@@ -43,6 +45,7 @@ function warn(id, detail) {
 if (!url) fail("ENV-01", "NEXT_PUBLIC_SUPABASE_URL no configurada");
 if (!anonKey) fail("ENV-02", "NEXT_PUBLIC_SUPABASE_ANON_KEY no configurada");
 if (!serviceRoleKey) fail("ENV-03", "SUPABASE_SERVICE_ROLE_KEY no configurada");
+if (allowedEmails.size === 0) fail("ENV-04", "READINESS_ALLOWED_EMAILS no configurada");
 
 if (failures.length === 0) {
   const admin = createClient(url, serviceRoleKey, {
@@ -160,7 +163,7 @@ if (failures.length === 0) {
     if (unexpected.length) {
       fail(
         "AUTH-02",
-        `Usuarios activos fuera de allowlist: ${unexpected.join(", ")}`,
+        `Cuentas activas fuera de READINESS_ALLOWED_EMAILS: ${unexpected.length}. Compáralas con la pantalla Usuarios`,
       );
     }
   }
@@ -204,4 +207,4 @@ if (failures.length) {
 
 console.log("Supabase readiness: OK");
 console.log(`Tables checked: ${criticalTables.length}`);
-console.log(`Allowed active emails: ${[...allowedEmails].join(", ")}`);
+console.log(`Allowed active emails: ${allowedEmails.size}`);
