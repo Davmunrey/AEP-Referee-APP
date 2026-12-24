@@ -76,7 +76,7 @@ Textos con número: `contar(n, "juez", "jueces")` y `palabra(n, …)` de `src/li
 | Componente | Uso |
 |---|---|
 | `CompensationHub` | Panel `/compensation` |
-| `CompensationBoard` | Km manual, comparte, montaje sistema, multi-club; organizador club/aep/custom (tarjeta plegable una vez guardado); filas pagadas en solo lectura con distintivo «pagada» |
+| `CompensationBoard` | Km manual, comparte, montaje sistema, multi-club; organizador club/aep/custom (tarjeta plegable una vez guardado); marcar pagada (una o todas) y deshacer pago, con confirmación; filas pagadas en solo lectura con distintivo «pagada» |
 | `CompensationExportDialog` | IBAN efímero → PDF recibo (3 tipos de organizador, logo AEP) |
 | `CompensationKmInput` / `CompensationEuroInput` | Entradas numéricas optimistas |
 

@@ -124,12 +124,21 @@ if (failures.length === 0) {
         admin
           .from("competitions")
           .select(
-            "fecha, roster_assignments(competition_id), claims:judge_compensation_claims(status), open_claims:judge_compensation_claims(status)",
+            "id, fecha, roster_assignments(competition_id), claims:judge_compensation_claims(status), open_claims:judge_compensation_claims(status)",
           )
           .in("open_claims.status", ["borrador", "enviado", "aprobado"])
           .limit(1, { referencedTable: "roster_assignments" })
           .limit(1, { referencedTable: "claims" })
           .limit(1, { referencedTable: "open_claims" })
+          .limit(1),
+    },
+    {
+      id: "SCHEMA-10",
+      detail: "jueces sin liquidación guardada (panel de compensación) no accesibles",
+      run: () =>
+        admin
+          .from("competitions")
+          .select("id, roster_assignments(referee_id), claims:judge_compensation_claims(referee_id)")
           .limit(1),
     },
   ];

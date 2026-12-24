@@ -8,6 +8,8 @@ export interface CompensationHubItem {
   sede: string;
   estado: EventStatus;
   judgeCount: number;
+  /** Liquidaciones ya pagadas, de las `judgeCount`. */
+  paidCount: number;
   venueReady: boolean;
   readyForExport: boolean;
   pendingKmCount: number;

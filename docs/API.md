@@ -190,7 +190,7 @@ Al guardar ficha juez o sede sin coordenadas, el servidor geocodifica con Nomina
 | `POST` | `/competitions/:id/compensation/recalculate` | `canManageCompensation` |
 | `PATCH` | `/competitions/:id/compensation/:refereeId` | `canManageCompensation` |
 | `GET` | `/compensation/hub` | `canManageCompensation` — panel central de una temporada (`?year=`; por defecto, la actual y lo ya programado después) |
-| `PATCH` | `/competitions/:id/compensation/:refereeId` | `canManageCompensation` — km manual, comparte, montaje, resp. Una liquidación `pagado` solo admite cambios de estado, comentario de revisión y notas de viaje (`423` si se toca el importe). |
+| `PATCH` | `/competitions/:id/compensation/:refereeId` | `canManageCompensation` — km manual, comparte, montaje, resp. Una liquidación `pagado` solo admite cambios de estado, comentario de revisión y notas de viaje (`423` si se toca el importe). Pasar a `pagado` exige los km (`422`) y admite `expectedTotalAmount`: `409` si el total ya no es ese. |
 | `POST` | `/competitions/:id/compensation/:refereeId/distance` | `canManageCompensation` — calcula km con OSRM para un juez |
 | `POST` | `/competitions/:id/compensation/distances` | `canManageCompensation` — calcula km de todos (salta las pagadas) |
 | `POST` | `/competitions/:id/compensation/:refereeId/export` | `canManageCompensation` — body `{ iban }` efímero → `application/pdf` |

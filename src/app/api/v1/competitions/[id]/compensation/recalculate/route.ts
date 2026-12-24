@@ -1,4 +1,5 @@
 import { canManageCompensation } from "@/lib/auth/session";
+import { CompensationClaimConflictError } from "@/lib/competitions/service-types";
 import { isSessionUser, requireApiUser } from "@/lib/api/auth";
 import { jsonError, readOrError, jsonOk, jsonRouteError } from "@/lib/api/route-utils";
 import { dataService } from "@/server/services";
@@ -24,6 +25,8 @@ export async function POST(_request: Request, context: RouteContext) {
   try {
     return jsonOk(await dataService.recalculateCompensation(id));
   } catch (err) {
+    // Alguien guardó o pagó una liquidación mientras se recalculaba.
+    if (err instanceof CompensationClaimConflictError) return jsonError(err.message, 409);
     return jsonRouteError("compensation.recalculate", err, "No se pudo recalcular la compensación");
   }
 }

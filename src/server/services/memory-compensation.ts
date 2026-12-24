@@ -1,6 +1,16 @@
 // Submódulos concretos: el barrel arrastra receipt-pdf (→ pdfkit) al cold start.
 import { buildCompensationClaim } from "@/lib/judge-compensation/calculate";
-import { applyCompensationClaimPatch, touchesPaidAmount } from "@/lib/judge-compensation/claim-patch";
+import {
+  applyCompensationClaimPatch,
+  changesAmount,
+  touchesPaidAmount,
+  type CompensationClaimPatch,
+} from "@/lib/judge-compensation/claim-patch";
+import {
+  freezePaidClaim,
+  isPaymentReversalPatch,
+  preparePaymentPatch,
+} from "@/lib/judge-compensation/payment";
 import { CompensationClaimPaidError } from "@/lib/competitions/service-types";
 import type { CompensationHubSummary } from "@/lib/judge-compensation/hub-types";
 import { buildHubSummary } from "@/lib/judge-compensation/hub";
@@ -14,8 +24,6 @@ import {
 import { inSeasonRange } from "@/lib/season";
 import type {
   CompensationClaim,
-  CompensationClaimStatus,
-  CompensationTravelMode,
   CompetitionCompensationSummary,
 } from "@/lib/judge-compensation/types";
 import {
@@ -64,7 +72,11 @@ const emptySummary = (competitionId: string): CompetitionCompensationSummary => 
   },
 });
 
-async function buildSummary(competitionId: string): Promise<CompetitionCompensationSummary> {
+/** `live`: rehace también las pagadas, para partir de ahí al deshacer un pago. */
+async function buildSummary(
+  competitionId: string,
+  live = false,
+): Promise<CompetitionCompensationSummary> {
   const competition = await competitions.getCompetition(competitionId);
   if (!competition) return emptySummary(competitionId);
   const roster = await competitions.getRoster(competitionId);
@@ -94,7 +106,7 @@ async function buildSummary(competitionId: string): Promise<CompetitionCompensat
         reviewedBy: stored?.reviewedBy,
       },
     );
-    claims.push(claim);
+    claims.push(stored?.status === "pagado" && !live ? freezePaidClaim(stored, claim) : claim);
   }
 
   // Mismo criterio que el twin de Supabase: las liquidaciones de jueces que ya
@@ -111,7 +123,7 @@ async function buildSummary(competitionId: string): Promise<CompetitionCompensat
 }
 
 export const memoryCompensationService = {
-  getSummary: buildSummary,
+  getSummary: (competitionId: string) => buildSummary(competitionId),
 
   recalculate: async (competitionId: string): Promise<CompetitionCompensationSummary> => {
     const summary = await buildSummary(competitionId);
@@ -128,23 +140,7 @@ export const memoryCompensationService = {
   updateClaim: async (
     competitionId: string,
     refereeId: string,
-    patch: Partial<{
-      travelMode: CompensationTravelMode;
-      distanceKmOneWay: number | null;
-      distanceKmRoundTrip: number | null;
-      distanceSource: "osm" | "google_maps" | "manual" | null;
-      travelAmountOverride: number | null;
-      travelApproved: boolean;
-      travelNotes: string | null;
-      isCompetitionManager: boolean;
-      competitionManagerPerDay: boolean;
-      isComputerSetup: boolean;
-      computerSetupAmount: number | null;
-      lodgingEligibleOverride: boolean | null;
-      lodgingDaysOverride: number | null;
-      status: CompensationClaimStatus;
-      reviewComment: string | null;
-    }>,
+    patch: CompensationClaimPatch,
     actor?: string,
   ): Promise<CompensationClaim | undefined> => {
     const summary = await buildSummary(competitionId);
@@ -152,7 +148,15 @@ export const memoryCompensationService = {
     if (!existing) return undefined;
 
     if (touchesPaidAmount(existing, patch)) throw new CompensationClaimPaidError();
-    const claim = applyCompensationClaimPatch(existing, patch, { actor });
+    // Fuera de tarima solo se cierra o se reabre: no hay funciones desde las
+    // que rehacer su importe.
+    if (existing.offRoster && (patch.status === undefined || changesAmount(patch))) return undefined;
+    if (existing.status === "pagado" && patch.status === "pagado") return existing;
+    const prepared = preparePaymentPatch(existing, patch, { actor });
+    const base = isPaymentReversalPatch(existing, patch)
+      ? ((await buildSummary(competitionId, true)).claims.find((c) => c.refereeId === refereeId) ?? existing)
+      : existing;
+    const claim = applyCompensationClaimPatch(base, prepared, { actor });
     store.set(key(competitionId, refereeId), claim);
     return claim;
   },
@@ -235,6 +239,9 @@ export const memoryCompensationService = {
         hasJudges: Object.values(roster?.assignments ?? {}).some(Boolean),
         hasClaims: claims.length > 0,
         hasOpenClaims: claims.some((c) => OPEN_CLAIM_STATUSES.includes(c.status)),
+        hasUnsavedJudges: Object.values(roster?.assignments ?? {}).some(
+          (refereeId) => refereeId && !claims.some((c) => c.refereeId === refereeId),
+        ),
       });
     }
     return buildHubSummary(list, summaries, buildHubSeasons(rows, season));

@@ -64,5 +64,34 @@ test("compensación: del panel al recibo de un juez", async ({ page }) => {
   await expect(fila).toContainText("Listo");
   await expect(fila).toContainText("73€");
 
+  // Pagar pide confirmación; «Cancelar» no cambia nada.
+  await fila.getByRole("link", { name: "Abrir" }).click();
+  const confirmacion = page.getByRole("alertdialog");
+  await elena.getByRole("button", { name: "Marcar pagada" }).click();
+  await expect(confirmacion).toContainText("43€");
+  await confirmacion.getByRole("button", { name: "Cancelar" }).click();
+  await expect(elena.getByText("pagada", { exact: true })).toBeHidden();
+  await elena.getByRole("button", { name: "Marcar pagada" }).click();
+  await confirmacion.getByRole("button", { name: "Marcar como pagada" }).click();
+  await expect(elena.getByText("pagada", { exact: true })).toBeVisible();
+  await expect(elena.getByRole("textbox")).toHaveCount(0);
+  await expect(page.getByText(/^Pagado:/)).toContainText("43€ · 1 de 2");
+
+  // Un error se corrige deshaciendo el pago, y queda anotado en el desglose.
+  await elena.getByRole("button", { name: "Deshacer pago" }).click();
+  await confirmacion.getByRole("button", { name: "Deshacer pago" }).click();
+  await expect(elena.getByRole("button", { name: "Marcar pagada" })).toBeEnabled();
+  await elena.getByRole("button", { name: "Ver desglose" }).click();
+  await expect(page.getByText(/Pago de 43€ marcado .* deshecho/)).toBeVisible();
+
+  // Todas de una vez, y el panel da el campeonato por pagado.
+  await page.getByRole("button", { name: "Marcar 2 como pagadas" }).click();
+  await expect(confirmacion).toContainText("73€");
+  await confirmacion.getByRole("button", { name: "Marcar como pagadas" }).click();
+  await expect(page.getByText(/^Pagado:/)).toContainText("73€ · 2 de 2");
+
+  await page.goto("/compensation");
+  await expect(fila).toContainText("Pagado");
+
   expect(errores).toEqual([]);
 });

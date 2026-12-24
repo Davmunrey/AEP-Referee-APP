@@ -7,7 +7,18 @@ import {
   geocodeAddress,
   osmThrottle,
 } from "@/lib/judge-compensation/osm-distance";
-import { applyCompensationClaimPatch, touchesPaidAmount } from "@/lib/judge-compensation/claim-patch";
+import {
+  applyCompensationClaimPatch,
+  changesAmount,
+  touchesPaidAmount,
+  type CompensationClaimPatch,
+} from "@/lib/judge-compensation/claim-patch";
+import {
+  freezePaidClaim,
+  isPaymentPatch,
+  isPaymentReversalPatch,
+  preparePaymentPatch,
+} from "@/lib/judge-compensation/payment";
 import { mapWithConcurrency } from "@/lib/async-pool";
 import { CompensationClaimPaidError } from "@/lib/competitions/service-types";
 import type { CompensationHubSummary } from "@/lib/judge-compensation/hub-types";
@@ -21,8 +32,6 @@ import {
 } from "@/lib/judge-compensation/hub-season";
 import type {
   CompensationClaim,
-  CompensationClaimStatus,
-  CompensationTravelMode,
   CompetitionCompensationSummary,
 } from "@/lib/judge-compensation/types";
 import {
@@ -52,6 +61,12 @@ import {
   hasCompensationOverrideColumn,
   hasRefereeDomicilioGeoColumns,
 } from "./supabase-helpers";
+
+/** Estado y sello de antes de pagar, para la primera de las dos escrituras. */
+function unpaidStamp(claim: CompensationClaim) {
+  const { status, submittedAt, reviewedAt, reviewedBy } = claim;
+  return { status, submittedAt, reviewedAt, reviewedBy };
+}
 
 const CLAIM_CONFLICT =
   "Otra persona guardó esta liquidación mientras la editabas. Actualiza la pantalla para no pisar su cambio.";
@@ -83,7 +98,7 @@ async function loadDutyLinesByClaim(
 async function loadStoredClaims(
   competitionId: string,
   competition: Competition,
-): Promise<Map<string, CompensationClaim>> {
+): Promise<{ stored: Map<string, CompensationClaim>; updatedAt: Map<string, string> }> {
   const supabase = db();
   const { data, error } = await supabase
     .from("judge_compensation_claims")
@@ -97,13 +112,15 @@ async function loadStoredClaims(
   const rows = data ?? [];
   const dutyMap = await loadDutyLinesByClaim(rows.map((r) => String((r as Record<string, unknown>).id)));
   const result = new Map<string, CompensationClaim>();
+  const updatedAt = new Map<string, string>();
   for (const row of rows) {
     const rec = row as Record<string, unknown>;
     const id = String(rec.id);
     const claim = mapCompensationClaimRow(rec, dutyMap.get(id) ?? [], competition);
     result.set(String(rec.referee_id), claim);
+    updatedAt.set(String(rec.referee_id), String(rec.updated_at));
   }
-  return result;
+  return { stored: result, updatedAt };
 }
 
 function assignedRefereeIds(assignments: Record<string, string>): string[] {
@@ -116,6 +133,8 @@ function mergeClaimFromRoster(input: {
   template: import("@/lib/types").RosterSession[];
   assignments: Record<string, string>;
   existing?: CompensationClaim;
+  /** Rehace también una pagada, para partir de ahí al deshacer el pago. */
+  live?: boolean;
 }): CompensationClaim {
   const id = input.existing?.id ?? claimId(input.competition.id, input.referee.id);
   const claimInput = buildClaimInputFromRoster({
@@ -125,11 +144,14 @@ function mergeClaimFromRoster(input: {
     assignments: input.assignments,
     existing: input.existing,
   });
-  return buildCompensationClaim(id, claimInput, {
+  const live = buildCompensationClaim(id, claimInput, {
     submittedAt: input.existing?.submittedAt,
     reviewedAt: input.existing?.reviewedAt,
     reviewedBy: input.existing?.reviewedBy,
   });
+  return input.existing?.status === "pagado" && !input.live
+    ? freezePaidClaim(input.existing, live)
+    : live;
 }
 
 async function persistClaim(
@@ -143,7 +165,7 @@ async function persistClaim(
      */
     expectedUpdatedAt?: string | null;
   },
-): Promise<void> {
+): Promise<string> {
   const supabase = db();
   const row = claimToDbRow(claim);
   // claimToDbRow es síncrona y no puede sondar el esquema; la columna de override
@@ -181,7 +203,9 @@ async function persistClaim(
     if (error) throw new Error(error.message);
   }
 
-  if (options?.syncDutyLines === false) return;
+  // El testigo para una segunda escritura encadenada.
+  const savedAt = String(row.updated_at);
+  if (options?.syncDutyLines === false) return savedAt;
 
   // Los conceptos se reescriben encima de los que había, y solo al final se
   // retira lo que sobra. Antes se borraba la tabla entera del juez SIN mirar
@@ -241,12 +265,21 @@ async function persistClaim(
       );
     }
   }
+  return savedAt;
+}
+
+interface LoadedClaim {
+  claim: CompensationClaim;
+  /** La liquidación rehecha desde la tarima, aunque esté pagada. */
+  live: CompensationClaim;
+  storedUpdatedAt: string | null;
 }
 
 async function loadMergedClaimForReferee(
   competitionId: string,
   refereeId: string,
-): Promise<{ claim: CompensationClaim; storedUpdatedAt: string | null } | undefined> {
+  options?: { includeOffRoster?: boolean },
+): Promise<LoadedClaim | undefined> {
   // Todo en un solo viaje. Antes eran cuatro en fila: el campeonato, luego la
   // tarima (que volvía a leer el campeonato, su plantilla y las asignaciones),
   // luego juez y fila guardada, y por último sus conceptos. Cada km o casilla
@@ -264,22 +297,31 @@ async function loadMergedClaimForReferee(
   if (claimRow.error) throw new Error(`judge_compensation_claims: ${claimRow.error.message}`);
   if (!withRoster) return undefined;
   const { competition, roster } = withRoster;
-  if (!assignedRefereeIds(roster.assignments).includes(refereeId)) return undefined;
+  const row = claimRow.data as Record<string, unknown> | null;
+  const offRoster = !assignedRefereeIds(roster.assignments).includes(refereeId);
+  if (offRoster && !(options?.includeOffRoster && row)) return undefined;
   if (!referee) return undefined;
 
-  const row = claimRow.data as Record<string, unknown> | null;
-  // Sin conceptos guardados: `mergeClaimFromRoster` los rehace siempre desde la
-  // tarima y nunca mira los de `existing`, así que leerlos era tirarlos.
-  const existing = row ? mapCompensationClaimRow(row, [], competition) : undefined;
+  // Los conceptos guardados solo cuentan si está pagada o fuera de tarima: en
+  // las demás, `mergeClaimFromRoster` los rehace siempre desde la tarima.
+  const conConceptos = row && (offRoster || row.status === "pagado");
+  const lines = conConceptos ? ((await loadDutyLinesByClaim([id])).get(id) ?? []) : [];
+  const existing = row ? mapCompensationClaimRow(row, lines, competition) : undefined;
+  if (offRoster && existing) {
+    const claim = { ...existing, offRoster: true };
+    return { claim, live: claim, storedUpdatedAt: String(row!.updated_at) };
+  }
 
+  const merge = {
+    competition,
+    referee,
+    template: roster.template,
+    assignments: roster.assignments,
+    existing,
+  };
   return {
-    claim: mergeClaimFromRoster({
-      competition,
-      referee,
-      template: roster.template,
-      assignments: roster.assignments,
-      existing,
-    }),
+    claim: mergeClaimFromRoster(merge),
+    live: mergeClaimFromRoster({ ...merge, live: true }),
     // La marca de la MISMA lectura sobre la que se construye el cambio: es el
     // testigo del compare-and-set. `null` = todavía no existe fila guardada.
     storedUpdatedAt: row ? String(row.updated_at) : null,
@@ -325,7 +367,7 @@ async function loadHubSeasonRows(user: SessionUser): Promise<HubSeasonRow[]> {
   let query = db()
     .from("competitions")
     .select(
-      "fecha, roster_assignments(competition_id), claims:judge_compensation_claims(status), open_claims:judge_compensation_claims(status)",
+      "id, fecha, roster_assignments(competition_id), claims:judge_compensation_claims(status), open_claims:judge_compensation_claims(status)",
     )
     .in("open_claims.status", [...OPEN_CLAIM_STATUSES])
     .limit(1, { referencedTable: "roster_assignments" })
@@ -338,11 +380,33 @@ async function loadHubSeasonRows(user: SessionUser): Promise<HubSeasonRow[]> {
     query.range(from, to),
   );
   const some = (value: unknown) => Array.isArray(value) && value.length > 0;
+  // Pagar a un juez guarda solo su liquidación: con las guardadas todas
+  // cerradas puede faltar aún la de sus compañeros. Se miran solo esos
+  // campeonatos, porque hay que comparar juez a juez.
+  const porComprobar = rows
+    .filter((r) => some(r.roster_assignments) && some(r.claims) && !some(r.open_claims))
+    .map((r) => String(r.id));
+  const incompletos = new Set<string>();
+  for (const row of await fetchAllRowsIn(
+    "competitions",
+    "id",
+    porComprobar,
+    "id",
+    "id, roster_assignments(referee_id), claims:judge_compensation_claims(referee_id)",
+  )) {
+    const ids = (value: unknown) =>
+      ((value ?? []) as { referee_id: unknown }[]).map((r) => String(r.referee_id));
+    const conLiquidacion = new Set(ids(row.claims));
+    if (ids(row.roster_assignments).some((refereeId) => !conLiquidacion.has(refereeId))) {
+      incompletos.add(String(row.id));
+    }
+  }
   return rows.map((row) => ({
     fecha: String(row.fecha),
     hasJudges: some(row.roster_assignments),
     hasClaims: some(row.claims),
     hasOpenClaims: some(row.open_claims),
+    hasUnsavedJudges: incompletos.has(String(row.id)),
   }));
 }
 
@@ -406,17 +470,17 @@ async function buildSummary(competitionId: string): Promise<CompetitionCompensat
   const refereeIds = assignedRefereeIds(assignments);
   const enRoster = new Set(refereeIds);
   const rows = (claimsRes.data ?? []) as Record<string, unknown>[];
-  // Solo las liquidaciones fuera de tarima conservan sus conceptos guardados;
-  // las demás los rehace `mergeClaimFromRoster` desde la plantilla. Lo normal
+  // Solo las liquidaciones pagadas o fuera de tarima conservan sus conceptos
+  // guardados; las demás los rehace `mergeClaimFromRoster` desde la plantilla. Lo normal
   // es que no haya ninguna y `fetchAllRowsIn` no consulte nada.
-  const offRosterClaimIds = rows
-    .filter((r) => !enRoster.has(String(r.referee_id)))
+  const storedLinesClaimIds = rows
+    .filter((r) => r.status === "pagado" || !enRoster.has(String(r.referee_id)))
     .map((r) => String(r.id));
   // Sin el corte previo por tarima vacía: si se vació la tarima después de
   // guardar liquidaciones, seguían existiendo y había que enseñarlas.
   const [refereesById, dutyMap] = await Promise.all([
     refereeService.getRefereesByIds(refereeIds),
-    loadDutyLinesByClaim(offRosterClaimIds),
+    loadDutyLinesByClaim(storedLinesClaimIds),
   ]);
   const stored = new Map<string, CompensationClaim>();
   for (const rec of rows) {
@@ -453,7 +517,7 @@ export const compensationService = {
     const roster = await rosterService.getRoster(competitionId, competitionService.getCompetition);
     if (!roster) return emptySummary(competitionId);
     const refereeIds = assignedRefereeIds(roster.assignments);
-    const [stored, refereesById] = await Promise.all([
+    const [{ stored, updatedAt }, refereesById] = await Promise.all([
       loadStoredClaims(competitionId, competition),
       refereeService.getRefereesByIds(refereeIds),
     ]);
@@ -478,7 +542,9 @@ export const compensationService = {
         // cubre la cifra nueva y la liquidación vuelve a borrador.
         existing: existing ? { ...existing, status: "borrador" } : undefined,
       });
-      await persistClaim(claim);
+      // Con testigo: si alguien la marcó como pagada mientras se recalculaba,
+      // escribir encima la devolvía a borrador sin dejar rastro del pago.
+      await persistClaim(claim, { expectedUpdatedAt: updatedAt.get(refereeId) ?? null });
       return claim;
     });
 
@@ -507,23 +573,7 @@ export const compensationService = {
   updateClaim: async (
     competitionId: string,
     refereeId: string,
-    patch: Partial<{
-      travelMode: CompensationTravelMode;
-      distanceKmOneWay: number | null;
-      distanceKmRoundTrip: number | null;
-      distanceSource: "osm" | "google_maps" | "manual" | null;
-      travelAmountOverride: number | null;
-      travelApproved: boolean;
-      travelNotes: string | null;
-      isCompetitionManager: boolean;
-      competitionManagerPerDay: boolean;
-      isComputerSetup: boolean;
-      computerSetupAmount: number | null;
-      lodgingEligibleOverride: boolean | null;
-      lodgingDaysOverride: number | null;
-      status: CompensationClaimStatus;
-      reviewComment: string | null;
-    }>,
+    patch: CompensationClaimPatch,
     // Quién mueve la liquidación: se sella en reviewed_by/reviewed_at al
     // aprobar, rechazar o pagar. Sin él la columna se quedaba vacía.
     actor?: string,
@@ -531,16 +581,29 @@ export const compensationService = {
     // El testigo del compare-and-set (`updated_at` de la fila) llega en la
     // misma lectura que la liquidación sobre la que se aplica el cambio; antes
     // era una consulta previa aparte, un viaje más en cada edición.
-    const loaded = await loadMergedClaimForReferee(competitionId, refereeId);
+    // Un juez fuera de tarima no tiene funciones desde las que rehacer su
+    // importe: su liquidación solo se cierra o se reabre.
+    const loaded = await loadMergedClaimForReferee(competitionId, refereeId, {
+      includeOffRoster: patch.status !== undefined && !changesAmount(patch),
+    });
     if (!loaded) return undefined;
     const existing = loaded.claim;
 
     if (touchesPaidAmount(existing, patch)) throw new CompensationClaimPaidError();
-    const claim = applyCompensationClaimPatch(existing, patch, { actor });
-    await persistClaim(claim, {
-      syncDutyLines: false,
-      expectedUpdatedAt: loaded.storedUpdatedAt,
-    });
+    // Dos personas marcando a la vez: ya está hecho, y conserva el sello de la primera.
+    if (existing.status === "pagado" && patch.status === "pagado") return existing;
+    const prepared = preparePaymentPatch(existing, patch, { actor });
+    // Al deshacer un pago la liquidación vuelve a seguir a la tarima.
+    const base = isPaymentReversalPatch(existing, patch) ? loaded.live : existing;
+    const claim = applyCompensationClaimPatch(base, prepared, { actor });
+
+    let expectedUpdatedAt = loaded.storedUpdatedAt;
+    if (isPaymentPatch(existing, patch) && !existing.offRoster) {
+      // Primero los conceptos y solo después el estado: si guardar el desglose
+      // falla, no queda un pago congelado sin nada que lo explique.
+      expectedUpdatedAt = await persistClaim({ ...claim, ...unpaidStamp(existing) }, { expectedUpdatedAt });
+    }
+    await persistClaim(claim, { syncDutyLines: false, expectedUpdatedAt });
     return claim;
   },
 

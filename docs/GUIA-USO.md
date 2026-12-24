@@ -158,6 +158,8 @@ Rol **`responsable_financiero_jueces`**: gestiona la compensación económica de
 Los totales de viaje y alojamiento no se confirman hasta que todos los km estén completos.
 
 - Una vez guardado el organizador, su tarjeta se pliega y muestra el nombre en la cabecera; ábrela para cambiarlo.
+- **Marcar pagada** (en la fila) o **Marcar N como pagadas** (todas las que tienen los km completos) deja constancia del pago, con confirmación. La aplicación no hace transferencias.
+- **Deshacer pago** devuelve la liquidación a borrador para corregirla; su desglose conserva quién la pagó, quién lo deshizo y cuándo.
 - Una liquidación marcada como **pagada** queda en solo lectura (distintivo «pagada»): recalcular, calcular distancias o cambiar la tarima no la tocan, y el juez pagado no se puede quitar de su hueco.
 
 ---
@@ -334,7 +336,7 @@ La UI oculta las acciones fuera de tu alcance, pero el servidor es la fuente de 
 - **Tarima aprobada sin editar**: usa «Registrar imprevisto» en la cabecera.
 - **No encuentro a un juez al montar la tarima**: revisa en su ficha que esté **Activo** y **Disponible**; los demás no se listan (el pie del panel dice cuántos se ocultan). Si hay disponibilidad confirmada para el campeonato, al elegir un hueco solo salen los confirmados.
 - **«Enviar a aprobación» está gris**: falta la plantilla o no hay ningún juez asignado; pasa el ratón por encima para ver el motivo.
-- **No puedo cambiar los km o el importe de una liquidación**: está **pagada**; solo admite cambios de estado y notas.
+- **No puedo cambiar los km o el importe de una liquidación**: está **pagada**; pulsa **Deshacer pago** en su fila, corrígela y vuelve a marcarla.
 
 ---
 

@@ -23,6 +23,8 @@ export type CompensationClaimPatch = Partial<{
   lodgingDaysOverride: number | null;
   status: CompensationClaimStatus;
   reviewComment: string | null;
+  /** Total confirmado en pantalla al marcar como pagada; no se guarda. */
+  expectedTotalAmount: number;
 }>;
 
 export function normalizeCompensationClaimPatch(patch: CompensationClaimPatch): CompensationClaimPatch {
@@ -96,7 +98,14 @@ export function claimAuditMeta(
  * de viaje, alojamiento, responsable, montaje, override— mueve la cifra de un
  * pago ya hecho.
  */
-const CAMPOS_SIN_IMPORTE = new Set(["status", "reviewComment", "travelNotes"]);
+const CAMPOS_SIN_IMPORTE = new Set(["status", "reviewComment", "travelNotes", "expectedTotalAmount"]);
+
+/** ¿Lleva este cambio algún campo que mueva el importe? */
+export function changesAmount(patch: CompensationClaimPatch): boolean {
+  return Object.entries(patch).some(
+    ([campo, valor]) => valor !== undefined && !CAMPOS_SIN_IMPORTE.has(campo),
+  );
+}
 
 export function touchesPaidAmount(
   existing: Pick<CompensationClaim, "status">,
@@ -105,9 +114,7 @@ export function touchesPaidAmount(
   if (existing.status !== "pagado") return false;
   // Pasar a otro estado en la misma petición no desbloquea: primero se
   // reabre, y el cambio de importe va en una petición aparte.
-  return Object.entries(patch).some(
-    ([campo, valor]) => valor !== undefined && !CAMPOS_SIN_IMPORTE.has(campo),
-  );
+  return changesAmount(patch);
 }
 
 export function applyCompensationClaimPatch(
@@ -115,6 +122,19 @@ export function applyCompensationClaimPatch(
   patch: CompensationClaimPatch,
   options?: { actor?: string; now?: string },
 ): CompensationClaim {
+  // Un cambio de estado o de notas no recalcula nada: la cifra de una
+  // liquidación pagada, o fuera de tarima, es la que se guardó.
+  if (!changesAmount(patch)) {
+    return {
+      ...existing,
+      status: patch.status ?? existing.status,
+      travelNotes:
+        patch.travelNotes !== undefined ? (patch.travelNotes ?? undefined) : existing.travelNotes,
+      reviewComment:
+        patch.reviewComment !== undefined ? (patch.reviewComment ?? undefined) : existing.reviewComment,
+      ...claimAuditMeta(existing, patch.status, options),
+    };
+  }
   const normalized = normalizeCompensationClaimPatch(patch);
   const input: CompensationClaimInput = {
     competitionId: existing.competitionId,

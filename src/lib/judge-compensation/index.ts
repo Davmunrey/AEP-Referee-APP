@@ -9,6 +9,7 @@ export * from "./km";
 export * from "./readiness";
 export * from "./breakdown";
 export * from "./claim-patch";
+export * from "./payment";
 export { fetchDrivingDistanceKm, geocodeAddress, osmThrottle } from "./osm-distance";
 export * from "./hub-types";
 export * from "./hub";
