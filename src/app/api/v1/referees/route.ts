@@ -6,6 +6,7 @@ import { jsonError, jsonOk, jsonServerError, readOrError } from "@/lib/api/route
 import {
   REFEREE_LEVELS,
   REFEREE_STATUSES,
+  isEmail,
   isRefereeLevel,
   isRefereeStatus,
 } from "@/app/api/_lib/validation";
@@ -39,6 +40,11 @@ export async function GET(request: Request) {
   return jsonOk(visibles.filter((r) => r.estado === estado));
 }
 
+/** Nombre sin acentos ni mayúsculas ni espacios de más, para comparar. */
+function nombreComparable(nombre: string): string {
+  return nombre.normalize("NFD").replace(/\p{M}/gu, "").trim().replace(/\s+/g, " ").toLowerCase();
+}
+
 export async function POST(request: Request) {
   const user = await requireApiUser();
   if (!isSessionUser(user)) return user;
@@ -63,9 +69,12 @@ export async function POST(request: Request) {
     zona: { max: TEXT_MAX.corto, label: "La zona" },
   });
   if (tooLong) return jsonError(tooLong, 400);
+  if (typeof body.nombre === "string") body.nombre = body.nombre.trim().replace(/\s+/g, " ");
+  if (typeof body.email === "string") body.email = body.email.trim() || undefined;
   if (!body.nombre || !body.zona || !body.nivel || !body.estado) {
     return jsonError("Faltan campos obligatorios", 400);
   }
+  if (body.email && !isEmail(body.email)) return jsonError("El e-mail no es válido", 400);
   if (!isRefereeLevel(body.nivel)) {
     return jsonError(
       `Nivel no válido. Valores permitidos: ${REFEREE_LEVELS.join(", ")}`,
@@ -92,6 +101,19 @@ export async function POST(request: Request) {
     if (!zonesMatch(body.zona, user.zona)) {
       return jsonError("Solo puedes crear jueces en tu zona", 403);
     }
+  }
+  // Dos fichas de la misma persona parten su historial y sus liquidaciones. Se
+  // mira todo el censo, también otras zonas (sin decir en cuál está).
+  const censo = await readOrError("referees.POST.censo", "No se pudo comprobar el censo", () =>
+    dataService.getReferees({}),
+  );
+  if (censo instanceof Response) return censo;
+  const buscado = nombreComparable(body.nombre);
+  if (censo.some((r) => nombreComparable(r.nombre) === buscado)) {
+    return jsonError(
+      `Ya hay una ficha de ${body.nombre} en el censo. Si es otra persona, distínguela con el segundo apellido.`,
+      409,
+    );
   }
   try {
     const referee = await dataService.createReferee({

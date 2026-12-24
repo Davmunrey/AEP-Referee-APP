@@ -11,6 +11,7 @@ import { jsonError, jsonOk, jsonRouteError, readOrError } from "@/lib/api/route-
 import {
   REFEREE_LEVELS,
   REFEREE_STATUSES,
+  isEmail,
   isRefereeLevel,
   isRefereeStatus,
 } from "@/app/api/_lib/validation";
@@ -84,7 +85,10 @@ export async function PATCH(request: Request, context: RouteContext) {
   if (tooLong) return jsonError(tooLong, 400);
   // Lista blanca de campos editables — nunca `id` ni `iniciales` (derivado).
   const patch: Partial<Referee> = {};
-  if (typeof raw.nombre === "string") patch.nombre = raw.nombre;
+  if (typeof raw.nombre === "string") {
+    patch.nombre = raw.nombre.trim().replace(/\s+/g, " ");
+    if (!patch.nombre) return jsonError("El nombre es obligatorio", 400);
+  }
   if (typeof raw.zona === "string") {
     // Igual que al crear: se guarda el código canónico, y una zona que no
     // existe es un 400 y no un juez invisible (o un 500 por la clave ajena).
@@ -119,7 +123,14 @@ export async function PATCH(request: Request, context: RouteContext) {
   if (typeof raw.eventos === "number") patch.eventos = raw.eventos;
   if (typeof raw.ultimo === "string") patch.ultimo = raw.ultimo;
   if (typeof raw.disp === "boolean") patch.disp = raw.disp;
-  if (typeof raw.email === "string") patch.email = raw.email;
+  if (typeof raw.email === "string") {
+    patch.email = raw.email.trim();
+    // Solo al cambiarlo: una ficha importada con un e-mail mal escrito tiene
+    // que poder guardar sus otros campos.
+    if (patch.email && patch.email !== existing.email?.trim() && !isEmail(patch.email)) {
+      return jsonError("El e-mail no es válido", 400);
+    }
+  }
   if (typeof raw.licencia === "string") patch.licencia = raw.licencia;
   if (typeof raw.localidad === "string") patch.localidad = raw.localidad;
   if (typeof raw.telefono === "string") patch.telefono = raw.telefono;

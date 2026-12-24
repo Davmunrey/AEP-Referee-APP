@@ -170,8 +170,12 @@ async function getRespuestasDeJuez(refereeId: string): Promise<Record<string, De
   return out;
 }
 
-async function clearDesignacionRespuestas(competitionId: string): Promise<void> {
+async function clearDesignacionRespuestas(competitionId: string, refereeIds?: string[]): Promise<void> {
   const r = store().respuestas;
+  if (refereeIds) {
+    for (const id of refereeIds) r.delete(respKey(competitionId, id));
+    return;
+  }
   for (const k of [...r.keys()]) if (k.startsWith(`${competitionId}::`)) r.delete(k);
 }
 

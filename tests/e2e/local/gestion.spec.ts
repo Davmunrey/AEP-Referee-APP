@@ -39,7 +39,7 @@ test("asignar un juez a un hueco y liberarlo", async ({ page }) => {
 
   // Se elige un hueco libre y luego el juez.
   await libres.first().click();
-  await expect(page.getByText(/elige un juez a la izquierda/)).toBeVisible();
+  await expect(page.getByText(/elige un juez de la lista/)).toBeVisible();
   // La pantalla es optimista: pinta el cambio antes de que responda el
   // servidor. Se espera a la respuesta para no recargar con la petición en
   // vuelo (la recarga la cancelaría).

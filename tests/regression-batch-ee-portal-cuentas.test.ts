@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { etiquetaDia } from "@/lib/session-day";
 import { addDaysIso, todayIso } from "@/lib/business-date";
 import { buildPortalDesignations } from "@/lib/judge-portal";
 import { USER_ROLES, type Competition, type Referee, type RosterSession, type SessionUser } from "@/lib/types";
@@ -104,10 +105,12 @@ describe("designaciones del portal", () => {
   });
 
   it("agrupa por sesión, con día, horarios y funciones", () => {
+    // El día es el de la fecha del campeonato, no el texto de la plantilla.
+    const dia = etiquetaDia("Sábado 24", template, comps[0]!);
     const [d] = buildPortalDesignations(comps, templates, keys).upcoming;
     expect(d!.sessions).toEqual([
-      { session: "S1", nombre: "Sesión 1", dia: "Sábado 24", horarioCompeticion: "10:00", horarioPesaje: "8:00", roles: ["Juez Central", "Pesaje"].sort((a, b) => a.localeCompare(b, "es")) },
-      { session: "S2", nombre: "Sesión 2", dia: "Sábado 24", horarioCompeticion: "16:00", horarioPesaje: "14:00", roles: ["Juez Lateral"] },
+      { session: "S1", nombre: "Sesión 1", dia, horarioCompeticion: "10:00", horarioPesaje: "8:00", roles: ["Juez Central", "Pesaje"].sort((a, b) => a.localeCompare(b, "es")) },
+      { session: "S2", nombre: "Sesión 2", dia, horarioCompeticion: "16:00", horarioPesaje: "14:00", roles: ["Juez Lateral"] },
     ]);
   });
 });

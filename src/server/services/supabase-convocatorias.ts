@@ -365,8 +365,12 @@ async function getRespuestasDeJuez(refereeId: string): Promise<Record<string, De
 }
 
 /** Al aprobarse de nuevo la tarima, las respuestas anteriores ya no valen. */
-async function clearDesignacionRespuestas(competitionId: string): Promise<void> {
-  const { error } = await db().from("designacion_respuestas").delete().eq("competition_id", competitionId);
+/** Borra las respuestas del campeonato; con `refereeIds`, solo las de esos jueces. */
+async function clearDesignacionRespuestas(competitionId: string, refereeIds?: string[]): Promise<void> {
+  if (refereeIds?.length === 0) return;
+  let q = db().from("designacion_respuestas").delete().eq("competition_id", competitionId);
+  if (refereeIds) q = q.in("referee_id", refereeIds);
+  const { error } = await q;
   if (error) throw new Error(`designacion_respuestas: ${error.message}`);
 }
 
