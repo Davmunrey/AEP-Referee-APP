@@ -4,7 +4,7 @@ import { ApprovalReviewError } from "@/lib/competitions/service-types";
 import { jsonError, jsonOk, jsonRouteError, readOrError } from "@/lib/api/route-utils";
 import { afterResponse } from "@/lib/after-response";
 import { dataService } from "@/server/services";
-import { notificarDesignacion } from "@/server/convocatorias";
+import { aprobacionAnterior, notificarDesignacion } from "@/server/convocatorias";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -70,6 +70,9 @@ export async function POST(request: Request, context: RouteContext) {
   if (!result) return jsonError("La propuesta ya fue revisada por otro usuario", 409);
   // Tarima aprobada: cada juez designado recibe su aviso. Después de
   // responder, para no hacer esperar al revisor.
-  if (approve) afterResponse(() => notificarDesignacion(existing.competitionId, id));
+  if (approve) {
+    const anterior = aprobacionAnterior(bandeja, existing.competitionId, id);
+    afterResponse(() => notificarDesignacion(existing.competitionId, id, anterior));
+  }
   return jsonOk(result);
 }

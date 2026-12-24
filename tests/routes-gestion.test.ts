@@ -264,6 +264,7 @@ describe("campeonato", () => {
   });
 
   it("borrar con liquidaciones es 409; bien, revalida y confirma", async () => {
+    fn(ds, "getApprovals").mockResolvedValue([]);
     fn(ds, "deleteCompetition").mockRejectedValueOnce(new CompetitionHasClaimsError(2));
     expect((await deleteComp(peticion(undefined, "DELETE"), c1)).status).toBe(409);
     fn(ds, "deleteCompetition").mockResolvedValueOnce(true);

@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api/client";
 import { FieldErrors, validateField } from "@/lib/competition-validation";
 import type { Competition, Zone } from "@/lib/types";
+import { isRosterLockedByApproval, isRosterPendingApproval } from "@/lib/roster-coverage";
 import { selectFieldClass } from "@/lib/design-tokens";
 import { zoneUiName } from "@/lib/aep-zones";
 import { AEP_COMPETITION_TYPE_DESC } from "@/lib/aep-guide-2026";
@@ -56,6 +57,15 @@ export function EditCompetitionDialog({
   const panelRef = useEscapeClose<HTMLDivElement>(onClose, open);
 
   if (!open) return null;
+
+  const aprobada = isRosterLockedByApproval(competition.aprobacion);
+  const tipoFijo = aprobada || isRosterPendingApproval(competition.aprobacion);
+  // Lo mismo que mira el servidor para avisar a los jueces.
+  const avisaraJueces =
+    aprobada &&
+    (fecha !== competition.fecha ||
+      (fechaFin || fecha) !== competition.fechaFin ||
+      sede.trim() !== competition.sede.trim());
 
   const touch = (field: string) => setTouched((prev) => new Set(prev).add(field));
 
@@ -176,14 +186,19 @@ export function EditCompetitionDialog({
                 value={tipo}
                 onChange={(e) => setTipo(e.target.value as Competition["tipo"])}
                 onBlur={(e) => handleBlur("tipo", e.target.value)}
-                className={selectFieldClass}
+                disabled={tipoFijo}
+                className={cn(selectFieldClass, tipoFijo && "cursor-not-allowed opacity-60")}
                 aria-label="Tipo AEP"
               >
                 {EVENT_TYPES.map((t) => (
                   <option key={t} value={t}>{t}</option>
                 ))}
               </select>
-              <p className="mt-1 text-xs text-subtle-muted">{AEP_COMPETITION_TYPE_DESC[tipo]}</p>
+              <p className="mt-1 text-xs text-subtle-muted">
+                {tipoFijo
+                  ? "Con la tarima aprobada o en revisión no se cambia. Reabre antes la tarima."
+                  : AEP_COMPETITION_TYPE_DESC[tipo]}
+              </p>
             </div>
             <div>
               <label htmlFor="ec-zona" className="mb-1 block text-xs font-medium text-foreground-secondary">
@@ -247,6 +262,12 @@ export function EditCompetitionDialog({
             />
             <FieldError message={touched.has("sede") ? errors.sede : undefined} />
           </div>
+
+          {avisaraJueces && (
+            <p role="status" className="rounded-lg border border-warning-border bg-warning-subtle px-3 py-2.5 text-sm text-foreground">
+              La tarima ya está aprobada. Al guardar, los jueces designados recibirán un aviso y tendrán que confirmar otra vez.
+            </p>
+          )}
 
           {/* Global error */}
           {globalError && (

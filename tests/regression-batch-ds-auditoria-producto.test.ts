@@ -16,6 +16,7 @@ vi.mock("@/server/services", () => ({
     getPromotions: vi.fn(),
     reviewPromotion: vi.fn(),
     createReferee: vi.fn(),
+    getReferees: vi.fn(async () => []),
     getReferee: vi.fn(),
     updateReferee: vi.fn(),
   },

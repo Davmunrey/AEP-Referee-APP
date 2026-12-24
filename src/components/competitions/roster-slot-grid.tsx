@@ -170,7 +170,7 @@ function SlotCell({
           // (nombre, insignias y botones diminutos de 20 px).
           <div className="flex min-h-7 items-center gap-1.5">
             <LevelBadge level={referee.nivel} compact />
-            <p className="min-w-0 flex-1 truncate text-ui font-medium leading-tight text-foreground">
+            <p title={referee.nombre} className="min-w-0 flex-1 truncate text-ui font-medium leading-tight text-foreground">
               {referee.nombre}
             </p>
             {isCrossZone && (
@@ -280,7 +280,7 @@ function SlotCell({
               <p className="text-xs font-medium text-brand">Soltar aquí</p>
             ) : isSelected ? (
               <p className="text-xs font-medium text-brand">
-                Hueco {cell.slotIndex + 1} · elige un juez a la izquierda
+                Hueco {cell.slotIndex + 1} · elige un juez de la lista
               </p>
             ) : (
               <p className="text-xs text-subtle-muted">
@@ -345,7 +345,9 @@ export function SlotGrid({
   };
 
   return (
-    <div className="flex flex-col gap-2">
+    // Las columnas dependen del ancho de la sesión, no de la pantalla: con el
+    // panel de jueces al lado, tres columnas dejaban el nombre en 0–39 px.
+    <div className="@container flex flex-col gap-2">
       {layout.map((row, rowIndex) => (
         <div key={row.label ?? `row-${rowIndex}`}>
           {row.label ? (
@@ -353,14 +355,14 @@ export function SlotGrid({
               {row.label}
             </p>
           ) : null}
-          <div className="grid grid-cols-3 gap-1.5">
+          <div className="grid grid-cols-1 gap-1.5 @lg:grid-cols-2 @3xl:grid-cols-3">
             {row.cells.map((cell, cellIndex) =>
               cell ? (
                 <SlotCell key={slotKeyFor(sesion, cell)} cell={cell} {...sharedCellProps} />
               ) : (
                 <div
                   key={`empty-${rowIndex}-${cellIndex}`}
-                  className="min-h-[52px] rounded border border-transparent"
+                  className="hidden min-h-[52px] rounded border border-transparent @3xl:block"
                   aria-hidden
                 />
               ),

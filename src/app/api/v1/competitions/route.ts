@@ -41,6 +41,8 @@ export async function POST(request: Request) {
     fechaFin: { max: TEXT_MAX.corto, label: "La fecha de fin" },
   });
   if (tooLong) return jsonError(tooLong, 400);
+  if (typeof body.nombre === "string") body.nombre = body.nombre.trim();
+  if (typeof body.sede === "string") body.sede = body.sede.trim();
   if (!body.nombre || !body.tipo || !body.fecha || !body.fechaFin || !body.sede) {
     return jsonError("Faltan campos obligatorios", 400);
   }

@@ -206,9 +206,11 @@ Apuntarse no es estar designado: tú montas la tarima y, cuando se aprueba, el j
 
 Cada juez designado recibe un aviso y, en su portal, confirma que va o dice que no puede (con el motivo). Si alguno no puede, te llega a la campana y la tarima lo muestra arriba («… no puede ir. Registra un imprevisto para sustituirle») y en su hueco («No va»).
 
+Al volver a aprobar una tarima, quien ya había confirmado y sigue en los mismos puestos no tiene que confirmar otra vez, salvo que cambien los horarios, la fecha o la sede. Quien sale de la tarima recibe un aviso de que ya no tiene que ir.
+
 **La campana**
 
-Arriba a la derecha (en el panel y en el portal). Avisa de convocatorias nuevas, peticiones de otras zonas y sus respuestas, el cierre de una convocatoria al día siguiente, las designaciones y los jueces que no pueden ir. Al abrirla, los avisos quedan leídos.
+Arriba a la derecha (en el panel y en el portal). Avisa de convocatorias nuevas, peticiones de otras zonas y sus respuestas, el cierre de una convocatoria al día siguiente, las designaciones y sus cambios (fecha, sede o dejar de estar designado) y los jueces que no pueden ir. Al abrirla, los avisos quedan leídos.
 
 ---
 

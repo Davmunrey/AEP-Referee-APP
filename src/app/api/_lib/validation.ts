@@ -64,6 +64,8 @@ export function isRefereeStatus(value: unknown): value is RefereeStatus {
  */
 export function validateCompetitionFields(
   fields: {
+    nombre?: string;
+    sede?: string;
     tipo?: string;
     fecha?: string;
     fechaFin?: string;
@@ -72,6 +74,8 @@ export function validateCompetitionFields(
   },
   baseline?: { fecha: string; fechaFin: string },
 ): string | null {
+  if (fields.nombre !== undefined && !fields.nombre.trim()) return "El nombre es obligatorio";
+  if (fields.sede !== undefined && !fields.sede.trim()) return "La sede es obligatoria";
   if (fields.tipo !== undefined && !isEventType(fields.tipo)) {
     return `Tipo de campeonato no válido. Valores permitidos: ${EVENT_TYPES.join(", ")}`;
   }
@@ -104,4 +108,9 @@ export function validateCompetitionFields(
     return "Las plazas requeridas deben ser al menos 1";
   }
   return null;
+}
+
+/** Forma mínima de un e-mail; que exista solo lo demuestra usarlo. */
+export function isEmail(value: string): boolean {
+  return /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]{2,}$/.test(value);
 }

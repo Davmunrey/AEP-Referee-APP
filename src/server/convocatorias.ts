@@ -22,11 +22,12 @@ import {
   type SolicitudDeZona,
   type ZonaPendiente,
 } from "@/lib/convocatorias";
-import type { Competition, RosterSession, SessionUser } from "@/lib/types";
+import type { ApprovalProposal, AssignmentsMap, Competition, RosterSession, SessionUser } from "@/lib/types";
 import type { NuevaNotificacion } from "@/lib/notificaciones";
 import { AEP_MACRO_ZONES, zoneUiName } from "@/lib/aep-zones";
 import { addDaysIso } from "@/lib/business-date";
 import { isRosterLockedByApproval } from "@/lib/roster-coverage";
+import { etiquetaDia } from "@/lib/session-day";
 import { sessionRoleEntries } from "@/lib/roster-template";
 import { formatDateRange } from "@/lib/utils";
 import { cuentasDeJueces, cuentasDeJuecesDeZona, delegadosDeZona, gestionNacional } from "@/server/destinatarios";
@@ -341,7 +342,7 @@ function vistaParaJuez(
       return {
         session: key,
         nombre: s?.nombre || key,
-        dia: s?.dia ?? "",
+        dia: etiquetaDia(s?.dia, template, competition),
         horarioCompeticion: s?.horarioCompeticion ?? "",
         horarioPesaje: s?.horarioPesaje ?? "",
         inscrito: ctx.inscritas.has(key),
@@ -558,24 +559,183 @@ export async function revisarConvocatorias(now = Date.now()): Promise<void> {
 
 // ── Designación ────────────────────────────────────────────────────────────
 
-/** Tras aprobar la tarima: cada juez designado recibe su aviso. */
-export async function notificarDesignacion(competitionId: string, aprobacionId: string): Promise<void> {
+const PLANTILLA_CAMBIADA = "Plantilla actualizada";
+
+/** Puestos de cada juez, ordenados, para comparar dos tarimas. */
+function puestosPorJuez(assignments: AssignmentsMap): Map<string, string> {
+  const out = new Map<string, string[]>();
+  for (const [slot, refereeId] of Object.entries(assignments)) {
+    if (refereeId) out.set(refereeId, [...(out.get(refereeId) ?? []), slot]);
+  }
+  return new Map([...out].map(([id, slots]) => [id, slots.sort().join("|")]));
+}
+
+/** La tarima que estaba aprobada antes de esta propuesta, si la hubo. */
+export function aprobacionAnterior(
+  propuestas: ApprovalProposal[],
+  competitionId: string,
+  aprobacionId: string,
+): ApprovalProposal | undefined {
+  return propuestas
+    .filter((p) => p.competitionId === competitionId && p.id !== aprobacionId && p.status === "aprobado")
+    .sort((a, b) => (b.reviewedAt ?? b.submittedAt).localeCompare(a.reviewedAt ?? a.submittedAt))[0];
+}
+
+/** Entradas que devuelve `getRosterHistory`: con la lista llena puede faltar lo anterior. */
+const MAX_HISTORIAL = 200;
+
+/**
+ * Borra las respuestas que ya no valen y devuelve quién sigue confirmado. Si
+ * algo no se puede leer, se pregunta a todos: repetir una pregunta es mejor
+ * que quedarse sin avisar a nadie.
+ */
+async function confirmacionesQueSiguen(
+  competitionId: string,
+  ahora: Map<string, string>,
+  antes: Map<string, string>,
+  aprobadaEl: string | undefined,
+): Promise<Set<string>> {
+  const siguen = new Set<string>();
+  const desde = Date.parse(aprobadaEl ?? "");
+  if (!Number.isNaN(desde)) {
+    try {
+      const [respuestas, historial] = await Promise.all([
+        dataService.getDesignacionRespuestas(competitionId),
+        dataService.getRosterHistory(competitionId),
+      ]);
+      const recientes = historial.filter((h) => !(Date.parse(h.at) < desde));
+      const plantillaIgual =
+        recientes.length < MAX_HISTORIAL && !recientes.some((h) => h.action === PLANTILLA_CAMBIADA);
+      if (plantillaIgual) {
+        for (const [id, r] of Object.entries(respuestas)) {
+          if (r.estado === "confirmada" && ahora.has(id) && ahora.get(id) === antes.get(id)) siguen.add(id);
+        }
+      }
+      await dataService.clearDesignacionRespuestas(
+        competitionId,
+        Object.keys(respuestas).filter((id) => !siguen.has(id)),
+      );
+      return siguen;
+    } catch (err) {
+      console.error("[convocatorias.confirmacionesQueSiguen]", err);
+    }
+  }
+  await dataService
+    .clearDesignacionRespuestas(competitionId)
+    .catch((err) => console.error("[convocatorias.borrarRespuestas]", err));
+  return new Set();
+}
+
+/**
+ * Tras aprobar la tarima: aviso a quien entra o cambia de puesto, y a quien
+ * deja de estar respecto a la tarima aprobada antes (`anterior`).
+ *
+ * Quien ya confirmó y conserva los mismos puestos no tiene que repetirlo. Un
+ * «no puedo» sí se vuelve a preguntar: si sigue en la tarima, algo se habló.
+ * Y si la plantilla cambió entre medias, sus horas pueden ser otras, así que
+ * se pregunta a todos.
+ */
+export async function notificarDesignacion(
+  competitionId: string,
+  aprobacionId: string,
+  anterior?: ApprovalProposal,
+): Promise<void> {
   try {
     const data = await dataService.getCompetitionWithRoster(competitionId);
     if (!data) return;
-    // Una tarima aprobada otra vez (tras un imprevisto) pide confirmar de
-    // nuevo: el «no puedo» o el «confirmo» de antes eran sobre otra tarima.
-    await dataService.clearDesignacionRespuestas(competitionId);
-    const ids = [...new Set(Object.values(data.roster.assignments).filter(Boolean))];
-    await avisar(await cuentasDeJueces(ids), {
+    const { competition } = data;
+    const ahora = puestosPorJuez(data.roster.assignments);
+    const antes = puestosPorJuez(anterior?.assignments ?? {});
+    const confirmados = await confirmacionesQueSiguen(competitionId, ahora, antes, anterior?.reviewedAt);
+
+    await avisar(await cuentasDeJueces([...ahora.keys()].filter((id) => !confirmados.has(id))), {
       tipo: "designacion",
-      titulo: `Designado en ${data.competition.nombre}`,
-      cuerpo: `${fechaLarga(data.competition.fecha)} · ${data.competition.sede}. Mira tus sesiones y confirma que vas.`,
+      titulo: `Designado en ${competition.nombre}`,
+      cuerpo: `${fechasYSede(competition)}. Mira tus sesiones y confirma que vas.`,
       href: "/portal/sesiones",
       clave: `desig:${competitionId}:${aprobacionId}`,
     });
+    if (isCompetitionPast(competition)) return;
+    await avisar(await cuentasDeJueces([...antes.keys()].filter((id) => !ahora.has(id))), {
+      tipo: "designacion-retirada",
+      titulo: `Ya no estás designado en ${competition.nombre}`,
+      cuerpo: `${fechasYSede(competition)}. La tarima ha cambiado y no tienes que ir. Si tienes dudas, habla con tu delegado.`,
+      href: "/portal/sesiones",
+      clave: `desig-baja:${competitionId}:${aprobacionId}`,
+    });
   } catch (err) {
     console.error("[convocatorias.notificarDesignacion]", err);
+  }
+}
+
+function fechasYSede(c: Pick<Competition, "fecha" | "fechaFin" | "sede">): string {
+  return `${formatDateRange(c.fecha, c.fechaFin || c.fecha)} · ${c.sede}`;
+}
+
+/**
+ * Cambió la fecha o la sede con la tarima ya aprobada. Lo que confirmaron los
+ * jueces era para otro día u otro sitio: se les avisa y se vuelve a preguntar.
+ * Si lo cambia un delegado de zona, la gestión nacional también se entera.
+ *
+ * Con la tarima reabierta solo se borran las respuestas: el aviso, ya con la
+ * fecha nueva, sale al volver a aprobarla.
+ */
+export async function notificarCambioDeCampeonato(
+  actor: Pick<Actor, "nombre" | "role">,
+  antes: Competition,
+  ahora: Competition,
+): Promise<void> {
+  if (isCompetitionPast(ahora)) return;
+  const antesTexto = fechasYSede(antes);
+  if (antesTexto === fechasYSede(ahora)) return;
+  try {
+    await dataService.clearDesignacionRespuestas(ahora.id);
+    if (!isRosterLockedByApproval(antes.aprobacion)) return;
+    const data = await dataService.getCompetitionWithRoster(ahora.id);
+    if (!data) return;
+    const ids = [...new Set(Object.values(data.roster.assignments).filter(Boolean))];
+    await avisar(await cuentasDeJueces(ids), {
+      tipo: "designacion-cambio",
+      titulo: `Cambia ${ahora.nombre}`,
+      cuerpo: `Ahora: ${fechasYSede(ahora)}. Antes: ${antesTexto}. Confirma otra vez si puedes ir.`,
+      href: "/portal/sesiones",
+    });
+    if (actor.role === "delegado_zona") {
+      await avisar(await gestionNacional(), {
+        tipo: "designacion-cambio",
+        titulo: `${actor.nombre} ha cambiado ${ahora.nombre}, ya aprobado`,
+        cuerpo: `Ahora: ${fechasYSede(ahora)}. Antes: ${antesTexto}.`,
+        href: `/competitions/${ahora.id}`,
+      });
+    }
+  } catch (err) {
+    console.error("[convocatorias.notificarCambioDeCampeonato]", err);
+  }
+}
+
+/**
+ * A quién se le dijo que iba: la tarima si está aprobada o, si se reabrió
+ * después, la última que se aprobó.
+ */
+export async function juecesYaDesignados(competition: Competition): Promise<string[]> {
+  const assignments = isRosterLockedByApproval(competition.aprobacion)
+    ? (await dataService.getCompetitionWithRoster(competition.id))?.roster.assignments
+    : aprobacionAnterior(await dataService.getApprovals(), competition.id, "")?.assignments;
+  return [...new Set(Object.values(assignments ?? {}).filter(Boolean))];
+}
+
+/** El campeonato se eliminó: quienes estaban designados no tienen que ir. */
+export async function notificarCampeonatoEliminado(competition: Competition, refereeIds: string[]): Promise<void> {
+  if (isCompetitionPast(competition)) return;
+  try {
+    await avisar(await cuentasDeJueces(refereeIds), {
+      tipo: "designacion-retirada",
+      titulo: `Anulado: ${competition.nombre}`,
+      cuerpo: `${fechasYSede(competition)}. El campeonato se ha eliminado y no tienes que ir.`,
+      href: "/portal/sesiones",
+    });
+  } catch (err) {
+    console.error("[convocatorias.notificarCampeonatoEliminado]", err);
   }
 }
 

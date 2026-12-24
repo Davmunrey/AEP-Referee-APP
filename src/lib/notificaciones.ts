@@ -7,6 +7,10 @@ export type NotificacionTipo =
   | "zona-resuelta"
   | "designacion"
   | "designacion-rechazada"
+  /** Dejó de estar en la tarima, o el campeonato se eliminó. */
+  | "designacion-retirada"
+  /** Cambió la fecha o la sede de un campeonato con la tarima aprobada. */
+  | "designacion-cambio"
   /** Un juez pide acceso al portal desde la pantalla de acceso. */
   | "acceso-solicitado";
 

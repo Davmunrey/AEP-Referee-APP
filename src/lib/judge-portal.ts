@@ -7,6 +7,7 @@
 import { isCompetitionPast } from "@/lib/competition-status";
 import { isRosterLockedByApproval } from "@/lib/roster-coverage";
 import { ROLE_LABELS, parseSlotKey } from "@/lib/roster-template";
+import { etiquetaDia } from "@/lib/session-day";
 import { sessionOrder } from "@/lib/session-order";
 import type { Competition, Referee, RefereeSanction, RosterSession } from "@/lib/types";
 
@@ -104,7 +105,7 @@ export function buildPortalDesignations(
         return {
           session,
           nombre: t?.nombre || session,
-          dia: t?.dia ?? "",
+          dia: etiquetaDia(t?.dia, template, c),
           horarioCompeticion: t?.horarioCompeticion ?? "",
           horarioPesaje: t?.horarioPesaje ?? "",
           roles: [...roles].sort((a, b) => a.localeCompare(b, "es")),

@@ -9,6 +9,9 @@ import { geocodeAddress } from "@/lib/judge-compensation/osm-distance";
 import type { CompensationClubContact } from "@/lib/judge-compensation/types";
 import { normalizeClubEmails } from "@/lib/organizer-clubs";
 import { CompetitionHasClaimsError } from "@/lib/competitions/service-types";
+import { afterResponse } from "@/lib/after-response";
+import { isRosterLockedByApproval, isRosterPendingApproval } from "@/lib/roster-coverage";
+import { juecesYaDesignados, notificarCambioDeCampeonato, notificarCampeonatoEliminado } from "@/server/convocatorias";
 import { dataService } from "@/server/services";
 import type { Competition, EventType } from "@/lib/types";
 import { TEXT_MAX, textTooLong } from "@/lib/api/text-limits";
@@ -91,11 +94,11 @@ export async function PATCH(request: Request, context: RouteContext) {
         return jsonError("No puedes mover competiciones a otra zona", 403);
       }
     }
-    if (typeof body.nombre === "string") patch.nombre = body.nombre;
+    if (typeof body.nombre === "string") patch.nombre = body.nombre.trim();
     if (typeof body.tipo === "string") patch.tipo = body.tipo as EventType;
     if (typeof body.fecha === "string") patch.fecha = body.fecha;
     if (typeof body.fechaFin === "string") patch.fechaFin = body.fechaFin;
-    if (typeof body.sede === "string") patch.sede = body.sede;
+    if (typeof body.sede === "string") patch.sede = body.sede.trim();
     if (typeof body.zona === "string") {
       // Una zona no reconocida se normalizaba a null en el servicio y la
       // competición desaparecía para todos los delegados de zona.
@@ -110,6 +113,8 @@ export async function PATCH(request: Request, context: RouteContext) {
     // actuales de la competición como base cuando solo se envía uno.
     const validationError = validateCompetitionFields(
       {
+        nombre: patch.nombre,
+        sede: patch.sede,
         tipo: patch.tipo,
         fecha: patch.fecha,
         fechaFin: patch.fechaFin,
@@ -119,6 +124,23 @@ export async function PATCH(request: Request, context: RouteContext) {
       { fecha: competition.fecha, fechaFin: competition.fechaFin },
     );
     if (validationError) return jsonError(validationError, 400);
+
+    // El tipo decide los niveles mínimos y la zona quién propone: es lo que se
+    // revisó al aprobar. Cambiarlos sin reabrir la tarima dejaba un acta
+    // aprobada para otro campeonato.
+    const cambiaTipo = patch.tipo !== undefined && patch.tipo !== competition.tipo;
+    const cambiaZona =
+      patch.zona !== undefined &&
+      (resolveZoneCode(patch.zona) ?? patch.zona) !== (resolveZoneCode(competition.zona ?? "") ?? competition.zona ?? "");
+    if (
+      (cambiaTipo || cambiaZona) &&
+      (isRosterLockedByApproval(competition.aprobacion) || isRosterPendingApproval(competition.aprobacion))
+    ) {
+      return jsonError(
+        `Para cambiar ${cambiaTipo ? "el tipo" : "la zona"}, reabre antes la tarima desde el campeonato: está aprobada o pendiente de revisión.`,
+        409,
+      );
+    }
   }
 
   if (canComp) {
@@ -184,6 +206,8 @@ export async function PATCH(request: Request, context: RouteContext) {
     }
   }
 
+  // Copia: el almacén en memoria modifica el mismo objeto al guardar.
+  const antes = { ...competition };
   // Ídem: la competición se cargó al principio; aquí un vacío es un fallo al
   // guardar, no una ausencia.
   const updated = await readOrError("competitions.PATCH.guardar", "No se pudo guardar el campeonato", () =>
@@ -191,6 +215,9 @@ export async function PATCH(request: Request, context: RouteContext) {
   );
   if (updated instanceof Response) return updated;
   if (!updated) return jsonError("Competición no encontrada", 404);
+  if (patch.fecha !== undefined || patch.fechaFin !== undefined || patch.sede !== undefined) {
+    afterResponse(() => notificarCambioDeCampeonato(user, antes, updated));
+  }
   return jsonOk(updated);
 }
 
@@ -209,6 +236,12 @@ export async function DELETE(_request: Request, context: RouteContext) {
   if (!canManageCompetitions(user, competition.zona))
     return jsonError("Sin permiso", 403);
 
+  // Los designados se leen antes de borrar: después ya no hay a quién avisar.
+  const designados = await readOrError("competitions.DELETE.tarima", MSG_CARGA, () =>
+    juecesYaDesignados(competition),
+  );
+  if (designados instanceof Response) return designados;
+
   let ok: boolean;
   try {
     ok = await dataService.deleteCompetition(id);
@@ -218,6 +251,7 @@ export async function DELETE(_request: Request, context: RouteContext) {
     return jsonRouteError("competitions.DELETE", err, "No se pudo eliminar el campeonato");
   }
   if (!ok) return jsonError("No se pudo eliminar el campeonato en la base de datos", 500);
+  afterResponse(() => notificarCampeonatoEliminado(competition, designados));
   revalidatePath("/competitions");
   revalidatePath("/");
   revalidatePath(`/competitions/${id}`);
