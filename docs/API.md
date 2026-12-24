@@ -41,6 +41,8 @@ Un juez (`role: juez`) **no** tiene sesión de gestión: `requireApiUser` le res
 | `POST` | `/auth/change-password` | sesión (self-service) — body `{ currentPassword, newPassword }` |
 | `POST` | `/admin/users/:id/password` | `canManageUsers` — body `{ password }`; solo super_admin resetea a otro super_admin |
 
+Estas dos, `POST /admin/users` y `POST /auth/judge-code` responden **400** si la contraseña nueva aparece en filtraciones conocidas (ver `docs/AUTH.md`). En `judge-code` el código no se gasta.
+
 ## Datos base
 
 | Método | Ruta | Permiso |
