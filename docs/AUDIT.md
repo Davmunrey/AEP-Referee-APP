@@ -53,7 +53,7 @@ App **operativa en producción** en Vercel. CI verde, **1233 tests** (1234 con 1
 | Datos personales en el repositorio | OK — recibos y cuadrantes reales retirados y purgados del historial (2026-11-22) |
 | Adjuntos | OK — tipo por firma binaria, 5 MB, 5 por envío |
 | Realtime `app_sync_state` | OK — solo SELECT authenticated |
-| Leaked Password Protection | Pendiente — único item de seguridad abierto; toggle manual en Supabase Auth (HaveIBeenPwned), no es código |
+| Contraseñas filtradas | OK — comprobación propia en el servidor contra Pwned Passwords; si el servicio no responde se acepta la contraseña y queda en el log. El toggle de Supabase exige el plan Pro y no se usa |
 
 ## Invariantes cubiertas por tests de regresión
 

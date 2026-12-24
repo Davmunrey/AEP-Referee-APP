@@ -34,6 +34,12 @@ vi.mock("@/lib/supabase/admin", () => ({
 }));
 vi.mock("@/server/services/admin-audit", () => ({ recordAccessChange: async () => {} }));
 
+const isLeakedPassword = vi.fn(async (_password: string) => false);
+vi.mock("@/lib/security/pwned-passwords", async (original) => ({
+  ...(await original<typeof import("@/lib/security/pwned-passwords")>()),
+  isLeakedPassword: (password: string) => isLeakedPassword(password),
+}));
+
 import { POST as cambiarContrasena } from "@/app/api/v1/auth/change-password/route";
 import { DELETE as borrarUsuario } from "@/app/api/v1/admin/users/[id]/route";
 
@@ -82,6 +88,20 @@ describe("cambiar la contraseña echa a quien esté dentro con la anterior", () 
     await expect(res.json()).resolves.toMatchObject({
       data: { updated: true, otrasSesionesCerradas: false },
     });
+  });
+});
+
+describe("una contraseña filtrada no se acepta", () => {
+  it("400, sin guardarla ni cerrar sesiones", async () => {
+    isLeakedPassword.mockResolvedValueOnce(true);
+    const res = await cambiarContrasena(
+      peticion({ currentPassword: "actual12", newPassword: "password123" }),
+    );
+    expect(res.status).toBe(400);
+    await expect(res.json()).resolves.toMatchObject({ error: expect.stringContaining("filtraciones") });
+    expect(isLeakedPassword).toHaveBeenLastCalledWith("password123");
+    expect(updateUserById).not.toHaveBeenCalled();
+    expect(signOut).not.toHaveBeenCalled();
   });
 });
 

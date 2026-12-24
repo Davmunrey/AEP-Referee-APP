@@ -109,6 +109,10 @@ describe("un juez canjea su código", () => {
   it("contraseña corta, código inválido y acierto", async () => {
     fn(cuentas, "redeemAccessCode").mockResolvedValueOnce("contrasena-corta");
     expect((await judgeCode(peticion(body))).status).toBe(400);
+    fn(cuentas, "redeemAccessCode").mockResolvedValueOnce("contrasena-filtrada");
+    const filtrada = await judgeCode(peticion(body));
+    expect(filtrada.status).toBe(400);
+    expect((await filtrada.json()).error).toMatch(/filtraciones/);
     fn(cuentas, "redeemAccessCode").mockResolvedValueOnce("invalido");
     const malo = await judgeCode(peticion(body));
     expect(malo.status).toBe(400);

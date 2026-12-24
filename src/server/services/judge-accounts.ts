@@ -23,6 +23,7 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { isLeakedPassword } from "@/lib/security/pwned-passwords";
 import { resolveZoneCode } from "@/lib/aep-zones";
 import { getStore } from "@/server/store";
 import { mapReferee } from "@/server/db/mappers";
@@ -457,7 +458,7 @@ async function refereesByEmail(email: string): Promise<Referee[]> {
   return getStore().referees.filter((r) => r.email?.trim().toLowerCase() === email);
 }
 
-export type RedeemOutcome = "ok" | "invalido" | "contrasena-corta";
+export type RedeemOutcome = "ok" | "invalido" | "contrasena-corta" | "contrasena-filtrada";
 
 /**
  * El juez canjea su código: si el e-mail es el de UNA ficha con un código vivo
@@ -499,6 +500,9 @@ export async function redeemAccessCode(email: string, code: string, password: st
       await deleteCode(referee.id);
       return "invalido";
     }
+    // Con el código ya comprobado (no antes: esta ruta es pública) y sin
+    // gastarlo, para que el juez elija otra contraseña y reintente.
+    if (await isLeakedPassword(password)) return "contrasena-filtrada";
     // Se gasta ANTES de tocar la contraseña: si dos peticiones llegan a la vez
     // con el mismo código, solo una lo consigue.
     if (!(await consumeCode(stored))) return "invalido";

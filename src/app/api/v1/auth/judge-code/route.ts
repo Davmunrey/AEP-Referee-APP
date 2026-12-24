@@ -8,6 +8,7 @@ import {
 } from "@/lib/api/login-rate-limit";
 import { jsonError, jsonOk, jsonServerError } from "@/lib/api/route-utils";
 import { allowActionShared } from "@/lib/api/action-rate-limit";
+import { LEAKED_PASSWORD_MESSAGE } from "@/lib/security/pwned-passwords";
 import { JUDGE_PASSWORD_MIN } from "@/lib/judge-access";
 import { redeemAccessCode } from "@/server/services/judge-accounts";
 
@@ -40,6 +41,8 @@ export async function POST(request: Request) {
     if (outcome === "contrasena-corta") {
       return jsonError(`La contraseña debe tener al menos ${JUDGE_PASSWORD_MIN} caracteres`, 400);
     }
+    // El código era bueno y sigue vivo: no cuenta como intento fallido.
+    if (outcome === "contrasena-filtrada") return jsonError(LEAKED_PASSWORD_MESSAGE, 400);
     if (outcome !== "ok") {
       await recordFailedLoginShared(ip, body.data.email);
       return jsonError(
